@@ -58,15 +58,16 @@ npm test         # run the simulation and URL-state unit tests
   Pause, Reset, speed and fullscreen are also available as buttons in the top
   bar. (The C version's `R` reset key is now used for rule entry; use the Reset
   button.)
-- **Display and panning**: when a resolution is smaller than the windowed
-  stage, the canvas stretches up to fill the available space while preserving
-  its aspect ratio. When it is larger than the stage, it stays at native 1:1
-  pixel resolution and the stage shows scrollbars with mouse/pen drag-to-pan
-  (touch devices scroll natively); the view starts centred on the ant. In
-  fullscreen the canvas always stretches to the largest size that fits the
-  viewport, preserving its aspect ratio. All scaling uses nearest-neighbour
+- **Display and panning**: the windowed canvas uses the same display scale
+  (dots per simulation pixel) that fullscreen uses when fitting the canvas to
+  the screen with its aspect ratio preserved. Because the windowed stage is
+  smaller than the screen, the stage shows scrollbars and supports mouse/pen
+  drag-to-pan (touch devices scroll natively) to explore the canvas; the view
+  is centred so that after leaving fullscreen it lines up with the fullscreen
+  placement. In fullscreen the canvas fills the viewport as large as possible
+  while preserving its aspect ratio. All scaling uses nearest-neighbour
   rendering (`image-rendering: pixelated`) with image smoothing disabled, so
-  enlarged or reduced pixels stay crisp instead of blurring.
+  pixels stay crisp instead of blurring.
 - **Ant trail overlay**: a transparent WebGL canvas overlays the simulation
   canvas. It marks the ant's current cell in a bright, fully opaque colour and
   fades recent visits to completely transparent, showing where the ant has

@@ -170,44 +170,50 @@ function renderFrame(): void {
 }
 
 /**
- * Size the canvas for windowed mode. When the simulation fits inside the stage
- * at native 1:1 size, stretch it up to fill the stage while preserving its
- * aspect ratio. When it is larger than the stage, keep 1:1 pixels and let the
- * stage scroll/pan. Fullscreen is fitted to the viewport via CSS.
+ * Viewport dimensions fullscreen would use. While fullscreen is active this is
+ * the live viewport; otherwise the screen is the fullscreen target.
+ */
+function getFullscreenViewportSize(): { width: number; height: number } {
+  if (document.fullscreenElement === canvasShell) {
+    return { width: window.innerWidth, height: window.innerHeight };
+  }
+  return {
+    width: Math.max(1, window.screen.width || window.innerWidth),
+    height: Math.max(1, window.screen.height || window.innerHeight),
+  };
+}
+
+/**
+ * Give the windowed canvas the exact same display scale (dots per simulation
+ * pixel) as fullscreen, where the canvas is fitted to the screen while keeping
+ * its aspect ratio. In windowed mode the stage is smaller than the screen, so
+ * it acts as a scrollable/pannable viewport onto that same-size canvas. The
+ * view is re-centred whenever the size changes so it lines up with the
+ * fullscreen placement.
  */
 function layoutCanvas(): void {
   if (document.fullscreenElement === canvasShell) return;
 
-  const stageStyle = getComputedStyle(stage);
-  const paddingX =
-    parseFloat(stageStyle.paddingLeft) + parseFloat(stageStyle.paddingRight);
-  const paddingY =
-    parseFloat(stageStyle.paddingTop) + parseFloat(stageStyle.paddingBottom);
-  const availableWidth = Math.max(1, stage.clientWidth - paddingX);
-  const availableHeight = Math.max(1, stage.clientHeight - paddingY);
-
-  const fitScale = Math.min(
-    availableWidth / simulation.WIDTH,
-    availableHeight / simulation.HEIGHT,
+  const viewport = getFullscreenViewportSize();
+  const scale = Math.min(
+    viewport.width / simulation.WIDTH,
+    viewport.height / simulation.HEIGHT,
   );
+  const displayWidth = Math.max(1, simulation.WIDTH * scale);
+  const displayHeight = Math.max(1, simulation.HEIGHT * scale);
+  const widthValue = `${displayWidth}px`;
+  const heightValue = `${displayHeight}px`;
+  const changed =
+    canvasShell.style.width !== widthValue ||
+    canvasShell.style.height !== heightValue;
 
-  let displayWidth = simulation.WIDTH;
-  let displayHeight = simulation.HEIGHT;
-  if (fitScale > 1) {
-    // Fill the limiting dimension without overflowing into scrollbars.
-    displayWidth = Math.min(
-      availableWidth,
-      Math.max(1, Math.floor(simulation.WIDTH * fitScale + 1e-6)),
-    );
-    displayHeight = Math.min(
-      availableHeight,
-      Math.max(1, Math.floor(simulation.HEIGHT * fitScale + 1e-6)),
-    );
+  canvasShell.style.width = widthValue;
+  canvasShell.style.height = heightValue;
+  if (changed) {
+    centerCanvasView();
+  } else {
+    refreshPanState();
   }
-
-  canvasShell.style.width = `${displayWidth}px`;
-  canvasShell.style.height = `${displayHeight}px`;
-  refreshPanState();
 }
 
 function handleViewportChange(): void {
