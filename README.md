@@ -67,6 +67,12 @@ npm test         # run the simulation and URL-state unit tests
   viewport, preserving its aspect ratio. All scaling uses nearest-neighbour
   rendering (`image-rendering: pixelated`) with image smoothing disabled, so
   enlarged or reduced pixels stay crisp instead of blurring.
+- **Ant trail overlay**: a transparent WebGL canvas overlays the simulation
+  canvas. It marks the ant's current cell in bright, fully opaque yellow and
+  fades recent visits to completely transparent over 1 second, showing where
+  the ant has recently travelled. Resets clear the trail. The colour and fade
+  duration are easy to configure via `TRAIL_COLOR` and `TRAIL_FADE_MS` at the
+  top of `src/trail.ts`.
 - **Fullscreen** shows the canvas by itself; the header, inputs, status and
   controls are all hidden and inert. Press `F`, `F11`, `Esc`, or the fullscreen
   button to leave fullscreen and change parameters. Inside fullscreen, `↑` / `↓`
@@ -93,6 +99,8 @@ the defaults, and unrelated query parameters/fragments are preserved.
   `chrulestring`, `nrules` and `OPS_PER_FRAME` on `ChickenSimulation`.
   ARGB palette colours are converted to packed RGBA words for a shared
   `ImageData` buffer, which `putImageData` uploads to the canvas each frame.
+- `src/trail.ts` — WebGL ping-pong trail overlay: fragment-shader fade,
+  ant/visited-cell stamping, configurable colour and fade time.
 - `src/urlState.ts` — parsing/building of `?rules=&width=&height=`.
 - `src/main.ts` — inputs, URL sync, keyboard/button controls and the
   `requestAnimationFrame` loop (with the same `0.99`/`0.01` FPS smoothing as

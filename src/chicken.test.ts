@@ -223,6 +223,31 @@ describe("ChickenSimulation", () => {
     expect(sim.chy).toBe(35);
   });
 
+  it("records visited cells into an optional trail recorder", () => {
+    const sim = new ChickenSimulation(32, 16, "R");
+    const positions = new Float32Array(10 * 2);
+    const recorder = { positions, maxPoints: 5, count: 0 };
+
+    sim.applyRules(10, recorder);
+    expect(recorder.count).toBe(5);
+    expect(positions[0]).toBe(16); // first recorded cell is the start cell
+    expect(positions[1]).toBe(8);
+    for (let i = 0; i < recorder.count; i++) {
+      expect(positions[i * 2]).toBeGreaterThanOrEqual(0);
+      expect(positions[i * 2]).toBeLessThan(32);
+      expect(positions[i * 2 + 1]).toBeGreaterThanOrEqual(0);
+      expect(positions[i * 2 + 1]).toBeLessThan(16);
+    }
+
+    // Capacity is respected even when a frame performs many operations.
+    const capped = { positions: new Float32Array(4 * 2), maxPoints: 2, count: 0 };
+    sim.reset(0, 0);
+    sim.applyRules(100, capped);
+    expect(capped.count).toBe(2);
+    expect(capped.positions[0]).toBe(0);
+    expect(capped.positions[1]).toBe(0);
+  });
+
   it("clamps OPS_PER_FRAME and handles edge values", () => {
     expect(new ChickenSimulation(8, 8, "RL", 0).OPS_PER_FRAME).toBe(1);
     expect(new ChickenSimulation(8, 8, "RL", 99_000_000).OPS_PER_FRAME).toBe(

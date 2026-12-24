@@ -36,6 +36,13 @@ export interface ChickenConfig {
   height: number;
 }
 
+/** Optional buffer filled by applyRules with visited cells (interleaved x, y). */
+export interface TrailRecorder {
+  positions: Float32Array;
+  maxPoints: number;
+  count: number;
+}
+
 /** Accepted rule characters: quarter turns (L/R), U-turn (U), eighth turns (\ /). */
 export type RuleCharacter = "L" | "R" | "U" | "/" | "\\";
 
@@ -206,14 +213,42 @@ export class ChickenSimulation {
     this.totalOps = 0;
   }
 
-  /** Direct translation of the "apply rules" loop in chicken.c. */
-  applyRules(ops: number = this.OPS_PER_FRAME): void {
+  /**
+   * Direct translation of the "apply rules" loop in chicken.c. If a
+   * TrailRecorder is supplied, it records the cells visited this call (evenly
+   * sampled when count exceeds the recorder's capacity).
+   */
+  applyRules(ops: number = this.OPS_PER_FRAME, trail?: TrailRecorder): void {
     const count = Number.isFinite(ops) ? Math.max(0, Math.trunc(ops)) : 0;
 
     const { WIDTH, HEIGHT, nrules, chrulestring, pixels, wcolors } = this;
     let { chx, chy, chdir } = this;
 
+    const trailCapacity = trail
+      ? Math.min(
+          Math.max(0, Math.trunc(trail.maxPoints)),
+          Math.floor(trail.positions.length / 2),
+        )
+      : 0;
+    let trailCount = trail
+      ? Math.min(Math.max(0, Math.trunc(trail.count)), trailCapacity)
+      : 0;
+    const trailStride =
+      trail && trailCapacity > 0
+        ? Math.max(1, Math.ceil(count / trailCapacity))
+        : 0;
+
     for (let op = 0; op < count; op++) {
+      if (
+        trail &&
+        trailCount < trailCapacity &&
+        op % trailStride === 0
+      ) {
+        trail.positions[trailCount * 2] = chx;
+        trail.positions[trailCount * 2 + 1] = chy;
+        trailCount++;
+      }
+
       const index = chy * WIDTH + chx;
 
       // Read paint under chicken.
@@ -240,5 +275,6 @@ export class ChickenSimulation {
     this.chy = chy;
     this.chdir = chdir;
     this.totalOps += count;
+    if (trail) trail.count = trailCount;
   }
 }

@@ -11,7 +11,9 @@ import {
   sanitizeRuleString,
   type ChickenConfig,
   type RuleCharacter,
+  type TrailRecorder,
 } from "./chicken";
+import { TRAIL_COLOR, TRAIL_FADE_MS, TrailOverlay } from "./trail";
 import { buildShareUrl, configsEqual, parseConfigFromSearch } from "./urlState";
 
 const DEFAULT_SETTINGS_MESSAGE =
@@ -19,6 +21,8 @@ const DEFAULT_SETTINGS_MESSAGE =
 const EMPTY_RULES_MESSAGE = "Enter at least one rule step using L, R, U, / or \\.";
 const PIXEL_BUDGET_MESSAGE = `WIDTH × HEIGHT can be at most ${MAX_PIXELS.toLocaleString("en-US")} pixels.`;
 const FPS_SMOOTHING = 0.99;
+// Cap trail samples per frame; large ops/frame values are evenly subsampled.
+const MAX_TRAIL_POINTS = 8192;
 // Ignore duplicate or near-simultaneous animation frames; otherwise a tiny
 // positive delta (which some browsers emit around page start-up) would produce
 // an absurd FPS spike that the 0.99 smoothing then remembers for a long time.
@@ -46,6 +50,7 @@ const tagline = requireElement<HTMLParagraphElement>("tagline");
 const stage = requireElement<HTMLElement>("stage");
 const canvasShell = requireElement<HTMLDivElement>("canvas-shell");
 const canvas = requireElement<HTMLCanvasElement>("canvas");
+const trailCanvas = requireElement<HTMLCanvasElement>("trail-canvas");
 const pausedBadge = requireElement<HTMLDivElement>("paused-badge");
 
 const settingsForm = requireElement<HTMLFormElement>("settings-form");
@@ -87,6 +92,15 @@ function getCanvasContext(): CanvasRenderingContext2D {
 
 const context = getCanvasContext();
 context.imageSmoothingEnabled = false;
+const trailOverlay = new TrailOverlay(trailCanvas, {
+  color: TRAIL_COLOR,
+  fadeMs: TRAIL_FADE_MS,
+});
+const trailRecorder: TrailRecorder = {
+  positions: new Float32Array(MAX_TRAIL_POINTS * 2),
+  maxPoints: MAX_TRAIL_POINTS,
+  count: 0,
+};
 
 // ---------------------------------------------------------------------------
 // State
@@ -238,6 +252,8 @@ function bindSimulationToCanvas(): void {
   layoutCanvas();
   centerCanvasView();
   renderFrame(); // Draw the reset state immediately, even while paused.
+  trailOverlay.resize(simulation.WIDTH, simulation.HEIGHT);
+  resetTrailOverlay();
 }
 
 // ---------------------------------------------------------------------------
@@ -510,10 +526,18 @@ function setPaused(nextPaused: boolean): void {
   statusLabel.textContent = paused ? "Paused" : "Running";
 }
 
+function resetTrailOverlay(): void {
+  trailRecorder.count = 0;
+  trailOverlay.clear();
+  // Immediately draw the ant's marker even while paused.
+  trailOverlay.render(performance.now(), simulation.chx, simulation.chy);
+}
+
 function resetSimulation(chx?: number, chy?: number): void {
   simulation.reset(chx, chy);
   needsRender = true;
   renderFrame();
+  resetTrailOverlay();
 }
 
 /**
@@ -678,12 +702,20 @@ function frame(currentTime: number): void {
   }
   lastTime = currentTime;
 
+  trailRecorder.count = 0;
   if (!paused) {
-    simulation.applyRules(simulation.OPS_PER_FRAME);
+    simulation.applyRules(simulation.OPS_PER_FRAME, trailRecorder);
     needsRender = true;
   }
 
   renderFrame();
+  trailOverlay.render(
+    currentTime,
+    simulation.chx,
+    simulation.chy,
+    trailRecorder.positions,
+    trailRecorder.count,
+  );
   requestAnimationFrame(frame);
 }
 

@@ -460,6 +460,7 @@ input:focus-visible {
 }
 
 .canvas-shell {
+  position: relative;
   width: 640px;
   height: 360px;
   overflow: hidden;
@@ -485,6 +486,20 @@ input:focus-visible {
   -webkit-user-drag: none;
 }
 
+/* Transparent WebGL trail overlay, aligned exactly over the simulation canvas. */
+#trail-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  pointer-events: none;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
 /* Fullscreen shows the canvas alone, stretched as large as the screen allows
    while preserving the simulation's aspect ratio. Nearest-neighbour rendering
    (image-rendering: pixelated) keeps the scaled pixels crisp instead of
@@ -504,16 +519,24 @@ input:focus-visible {
   background: #101018;
 }
 
-#canvas-shell:fullscreen #canvas {
+#canvas-shell:fullscreen #canvas,
+#canvas-shell:fullscreen #trail-canvas {
   width: 100%;
   height: 100%;
   max-width: none;
   max-height: none;
   object-fit: contain;
-  background: #101018;
   image-rendering: -moz-crisp-edges;
   image-rendering: crisp-edges;
   image-rendering: pixelated;
+}
+
+#canvas-shell:fullscreen #canvas {
+  background: #101018;
+}
+
+#canvas-shell:fullscreen #trail-canvas {
+  background: transparent;
 }
 
 .paused-badge {
