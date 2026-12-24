@@ -836,6 +836,11 @@ function handleGlobalKeyDown(event: KeyboardEvent): void {
     }
 
     if (event.key === "Backspace") {
+      // Let the WIDTH and HEIGHT boxes edit normally; only capture Backspace
+      // globally when focus is elsewhere (including the rule string itself).
+      if (event.target === widthInput || event.target === heightInput) {
+        return;
+      }
       event.preventDefault();
       deleteLastRuleCharacter();
       return;

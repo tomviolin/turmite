@@ -30,8 +30,10 @@ npm test         # run the simulation and URL-state unit tests
 - **Global rule keys** (outside fullscreen): pressing `R`, `L`, `/` or `\`
   anywhere on the page focuses the rule string and appends that step; if the
   rule string already has focus, the key types normally at the caret (still
-  uppercased and filtered). Pressing `Backspace` anywhere focuses the rule
-  string, removes its last character and leaves the caret at the end.
+  uppercased and filtered). Pressing `Backspace` outside the WIDTH/HEIGHT
+  boxes focuses the rule string, removes its last character and leaves the
+  caret at the end. Inside the WIDTH and HEIGHT boxes, `Backspace` edits the
+  number normally.
 - **WIDTH / HEIGHT**: canvas dimensions in pixels, from 1 to 4096 each, with a
   combined maximum of 4,194,304 pixels (for example 4096 × 1024) to keep the
   browser responsive. Focusing either box pops up a pick list of common
