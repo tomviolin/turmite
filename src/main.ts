@@ -811,8 +811,10 @@ function updateResolutionOptionSelection(): void {
 }
 
 function openResolutionPicker(): void {
+  closeSharePopup();
   updateResolutionOptionSelection();
   resolutionPicker.hidden = false;
+  controlDeck.classList.add("is-picker-open");
   widthInput.setAttribute("aria-expanded", "true");
   heightInput.setAttribute("aria-expanded", "true");
 }
@@ -820,6 +822,7 @@ function openResolutionPicker(): void {
 function closeResolutionPicker(): void {
   if (resolutionPicker.hidden) return;
   resolutionPicker.hidden = true;
+  controlDeck.classList.remove("is-picker-open");
   widthInput.setAttribute("aria-expanded", "false");
   heightInput.setAttribute("aria-expanded", "false");
 }
