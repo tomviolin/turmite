@@ -1504,6 +1504,12 @@ function handleGlobalKeyDown(event: KeyboardEvent): void {
       // If the rule box already has focus, let the native input event through;
       // handleRulesInput() performs the same filtering and uppercasing there.
       if (document.activeElement !== rulesInput) {
+        // The digit 0 must remain usable in other inputs (WIDTH, HEIGHT, trail
+        // fade, URL/share fields, etc.); only capture it globally from
+        // non-input targets such as the page body or buttons.
+        if (ruleCharacter === "0" && isTextEntryTarget(event.target)) {
+          return;
+        }
         event.preventDefault();
         appendRuleCharacter(ruleCharacter);
       }

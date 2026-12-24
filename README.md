@@ -32,15 +32,18 @@ npm test         # run the simulation and URL-state unit tests
   `R`, `r`, `U`, `u`, `0`, `/` and `\` are accepted: lowercase letters are
   immediately shown as uppercase, and every other typed or pasted character is
   ignored. Steps beyond the 12th are ignored too.
-- **Global rule keys** (outside fullscreen): pressing `R`, `L`, `U`, `0`, `/` or `\`
+- **Global rule keys** (outside fullscreen): pressing `R`, `L`, `U`, `/` or `\`
   while focus is outside the rule box focuses the rule string and appends that
-  step. When the rule string itself has focus, those keys and `Backspace` have
-  no global special behavior: editing is normal inside the rule input (insert
-  at the caret, delete selections or the character before the caret, move the
-  caret normally), with the rule alphabet filtering and uppercase display still
-  applied. Pressing `Backspace` with focus elsewhere focuses the rule string,
-  removes its last character and leaves the caret at the end; inside the WIDTH,
-  HEIGHT and trail controls, `Backspace` edits normally.
+  step. The `0` key does the same from the page body or buttons, but is not
+  stolen from other inputs (WIDTH, HEIGHT, trail fade, share URL, etc.), so `0`
+  can be typed normally in those fields. When the rule string itself has focus,
+  all rule keys and `Backspace` have no global special behavior: editing is
+  normal inside the rule input (insert at the caret, delete selections or the
+  character before the caret, move the caret normally), with the rule alphabet
+  filtering and uppercase display still applied. Pressing `Backspace` with
+  focus elsewhere focuses the rule string, removes its last character and
+  leaves the caret at the end; inside WIDTH, HEIGHT, trail and share controls,
+  `0` and `Backspace` edit or behave normally.
 - **WIDTH / HEIGHT**: canvas dimensions in pixels, from 1 to 4096 each, with a
   combined maximum of 4,194,304 pixels (for example 4096 × 1024) to keep the
   browser responsive. Focusing either box pops up a pick list of common
