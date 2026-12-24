@@ -71,7 +71,7 @@ export function isRuleCharacter(character: string): character is RuleCharacter {
 
 // Palette for up to 12 states (ARGB8888 format), identical to chicken.c.
 export const PALETTE: readonly number[] = Object.freeze([
-  0xff101018, // State 0: Dark background
+  0xff103018, // State 0: Dark background
   0xffe63946, // State 1: Red
   0xfff4a261, // State 2: Orange
   0xffe9c46a, // State 3: Yellow
