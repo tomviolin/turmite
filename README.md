@@ -6,6 +6,9 @@ rules, step loop and adjustable `OPS_PER_FRAME`. The header tagline updates to
 show how many states the current rule string defines (for example
 “2-state eight-way bitmap turmite” for `RL`), and the status pill shows the
 simulation state, smoothed frames per second and `ops/sec` (fps × ops/frame).
+The header logo/title and dynamic tagline link to the
+[Wikipedia article on Langton's Ant](https://en.wikipedia.org/wiki/Langton%27s_ant)
+in a new tab, with a “Click for Wikipedia page” hint beneath the tagline.
 
 ## Run it
 

@@ -14,7 +14,13 @@
   <body>
     <div id="app" class="app" data-paused="false">
       <header class="topbar" id="topbar">
-        <div class="brand">
+        <a
+          class="brand"
+          href="https://en.wikipedia.org/wiki/Langton%27s_ant"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Langton's Ant on Wikipedia (opens in a new tab)"
+        >
           <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
             <rect width="36" height="36" rx="10" fill="#151926" />
             <rect x="7" y="7" width="10" height="10" rx="2.5" fill="#E63946" />
@@ -26,8 +32,9 @@
           <div class="brand-copy">
             <h1>Langton's Ant</h1>
             <p id="tagline">2-state eight-way bitmap turmite</p>
+            <p class="brand-wiki-hint">Click for Wikipedia page</p>
           </div>
-        </div>
+        </a>
 
         <div class="status" title="Simulation status, smoothed frames per second and operations per second">
           <span class="status-dot" aria-hidden="true"></span>
