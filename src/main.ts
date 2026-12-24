@@ -9,12 +9,20 @@ import {
   isRuleCharacter,
   isValidDimension,
   sanitizeRuleString,
-  type ChickenConfig,
   type RuleCharacter,
   type TrailRecorder,
 } from "./chicken";
-import { TRAIL_COLOR, TRAIL_FADE_MS, TrailOverlay } from "./trail";
-import { buildShareUrl, configsEqual, parseConfigFromSearch } from "./urlState";
+import { TrailOverlay } from "./trail";
+import {
+  clampOffset,
+  clampZoomFactor,
+  configsEqual,
+  buildShareUrl,
+  normalizeTrailColor,
+  parseConfigFromSearch,
+  roundParamNumber,
+  type AppConfig,
+} from "./urlState";
 
 const DEFAULT_SETTINGS_MESSAGE =
   "L/R turn 1/4; U turns 180°; \\ turns 1/8 left, / turns 1/8 right. Any change restarts the canvas.";
@@ -99,10 +107,7 @@ function getCanvasContext(): CanvasRenderingContext2D {
 
 const context = getCanvasContext();
 context.imageSmoothingEnabled = false;
-const trailOverlay = new TrailOverlay(trailCanvas, {
-  color: TRAIL_COLOR,
-  fadeMs: TRAIL_FADE_MS,
-});
+const trailOverlay = new TrailOverlay(trailCanvas);
 const trailRecorder: TrailRecorder = {
   positions: new Float32Array(MAX_TRAIL_POINTS * 2),
   maxPoints: MAX_TRAIL_POINTS,
@@ -113,7 +118,7 @@ const trailRecorder: TrailRecorder = {
 // State
 // ---------------------------------------------------------------------------
 
-let config: ChickenConfig = parseConfigFromSearch(window.location.search);
+let config: AppConfig = parseConfigFromSearch(window.location.search);
 let simulation = new ChickenSimulation(
   config.width,
   config.height,
@@ -124,19 +129,14 @@ let imageData = createImageData(simulation);
 
 let paused = false;
 let needsRender = true;
-let trailFadeMs = TRAIL_FADE_MS;
+let trailFadeMs = config.trailFadeMs;
 let viewportLayoutFrame: number | null = null;
+let urlUpdateFrame: number | null = null;
+let scrollSyncSuppressed = false;
+let scrollSyncTimer: number | null = null;
 let invalidField: FieldName | null = null;
 let lastDimensionInput: HTMLInputElement = widthInput;
 let suppressPickerOpen = false;
-
-// Pointer-drag panning state (mouse/pen only; touch uses native scrolling).
-let panPointerId: number | null = null;
-let panContainer: HTMLElement | null = null;
-let panStartX = 0;
-let panStartY = 0;
-let panStartScrollLeft = 0;
-let panStartScrollTop = 0;
 
 // Mirrors the FPS smoothing in chicken.c.
 let kfps = 0.0;
@@ -183,42 +183,116 @@ function getFullscreenViewportSize(): { width: number; height: number } {
   };
 }
 
-/**
- * Give the windowed canvas the exact same display scale (dots per simulation
- * pixel) as fullscreen, where the canvas is fitted to the screen while keeping
- * its aspect ratio. In windowed mode the stage is smaller than the screen, so
- * it acts as a scrollable/pannable viewport onto that same-size canvas. The
- * view is re-centred whenever the size changes so it lines up with the
- * fullscreen placement.
- */
-function layoutCanvas(): void {
-  if (document.fullscreenElement === canvasShell) return;
+/** View centre in simulation pixel coordinates (canvas centre + zx/zy). */
+function getViewCenter(): { x: number; y: number } {
+  return {
+    x: simulation.WIDTH / 2 + config.zoomX,
+    y: simulation.HEIGHT / 2 + config.zoomY,
+  };
+}
 
+/** Screen point that represents the centre of the current viewport. */
+function getViewAnchorCenter(): { x: number; y: number } {
+  if (document.fullscreenElement === canvasShell) {
+    return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  }
+  const rect = stage.getBoundingClientRect();
+  return {
+    x: rect.left + stage.clientLeft + stage.clientWidth / 2,
+    y: rect.top + stage.clientTop + stage.clientHeight / 2,
+  };
+}
+
+/** Scale (CSS pixels per simulation pixel) at zoom factor 1. */
+function getBaseScale(): number {
   const viewport = getFullscreenViewportSize();
-  const scale = Math.min(
+  return Math.min(
     viewport.width / simulation.WIDTH,
     viewport.height / simulation.HEIGHT,
   );
+}
+
+/** Update grab cursors on whichever container can currently be panned. */
+function refreshPanState(): void {
+  const fullscreen = document.fullscreenElement === canvasShell;
+  const stagePannable =
+    stage.scrollWidth > stage.clientWidth + 1 ||
+    stage.scrollHeight > stage.clientHeight + 1;
+  stage.classList.toggle("is-pannable", !fullscreen && stagePannable);
+  canvasShell.classList.toggle("is-pannable", fullscreen);
+}
+
+/**
+ * Align the windowed stage scroll so the desired simulation-space view centre
+ * sits at the centre of the visible stage viewport.
+ */
+function positionWindowedView(centerX: number, centerY: number): void {
+  const rect = canvasShell.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const anchor = getViewAnchorCenter();
+  const currentSimX =
+    ((anchor.x - rect.left) / rect.width) * simulation.WIDTH;
+  const currentSimY =
+    ((anchor.y - rect.top) / rect.height) * simulation.HEIGHT;
+  const deltaX =
+    ((centerX - currentSimX) / simulation.WIDTH) * rect.width;
+  const deltaY =
+    ((centerY - currentSimY) / simulation.HEIGHT) * rect.height;
+  const adjustX = Math.abs(deltaX) > 0.01;
+  const adjustY = Math.abs(deltaY) > 0.01;
+  if (!adjustX && !adjustY) return;
+  deferStageScrollSync();
+  if (adjustX) stage.scrollLeft += deltaX;
+  if (adjustY) stage.scrollTop += deltaY;
+}
+
+/**
+ * Ignore scroll events caused by programmatic layout/centering (which can
+ * arrive after fullscreen transitions) and resync once the layout settles.
+ */
+function deferStageScrollSync(): void {
+  scrollSyncSuppressed = true;
+  if (scrollSyncTimer !== null) window.clearTimeout(scrollSyncTimer);
+  scrollSyncTimer = window.setTimeout(() => {
+    scrollSyncTimer = null;
+    scrollSyncSuppressed = false;
+    if (document.fullscreenElement !== canvasShell) {
+      handleStageScroll();
+    }
+  }, 100);
+}
+
+/**
+ * Position the canvas at the current zoom factor and view offset. Windowed
+ * mode uses the same effective scale as fullscreen (for matching DPI) inside a
+ * scrollable stage; fullscreen positions both the canvas and trail overlay via
+ * CSS variables so the pointer-anchored zoom math stays exact.
+ */
+function layoutCanvas(): void {
+  const fullscreen = document.fullscreenElement === canvasShell;
+  const scale = getBaseScale() * config.zoomFactor;
   const displayWidth = Math.max(1, simulation.WIDTH * scale);
   const displayHeight = Math.max(1, simulation.HEIGHT * scale);
-  const widthValue = `${displayWidth}px`;
-  const heightValue = `${displayHeight}px`;
-  const changed =
-    canvasShell.style.width !== widthValue ||
-    canvasShell.style.height !== heightValue;
+  const center = getViewCenter();
 
-  canvasShell.style.width = widthValue;
-  canvasShell.style.height = heightValue;
-  if (changed) {
-    centerCanvasView();
+  canvasShell.style.width = `${displayWidth}px`;
+  canvasShell.style.height = `${displayHeight}px`;
+
+  if (fullscreen) {
+    const left = window.innerWidth / 2 - center.x * scale;
+    const top = window.innerHeight / 2 - center.y * scale;
+    canvasShell.style.setProperty("--canvas-left", `${left}px`);
+    canvasShell.style.setProperty("--canvas-top", `${top}px`);
+    canvasShell.style.setProperty("--canvas-width", `${displayWidth}px`);
+    canvasShell.style.setProperty("--canvas-height", `${displayHeight}px`);
   } else {
-    refreshPanState();
+    positionWindowedView(center.x, center.y);
   }
+  refreshPanState();
 }
 
 function handleViewportChange(): void {
   layoutCanvas();
-  refreshPanState();
 }
 
 /**
@@ -233,35 +307,124 @@ function scheduleViewportChange(): void {
   });
 }
 
-function activeScrollContainer(): HTMLElement {
-  return document.fullscreenElement === canvasShell ? canvasShell : stage;
-}
-
-function centerScroll(container: HTMLElement): void {
-  container.scrollLeft = Math.max(
-    0,
-    (container.scrollWidth - container.clientWidth) / 2,
+/** Keep zoom offsets in sync when the user scrolls/scrolls-drags the stage. */
+function handleStageScroll(): void {
+  if (scrollSyncSuppressed) return;
+  if (document.fullscreenElement === canvasShell) return;
+  const rect = canvasShell.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const anchor = getViewAnchorCenter();
+  const centerX =
+    ((anchor.x - rect.left) / rect.width) * simulation.WIDTH;
+  const centerY =
+    ((anchor.y - rect.top) / rect.height) * simulation.HEIGHT;
+  const nextX = clampOffset(
+    roundParamNumber(centerX - simulation.WIDTH / 2),
+    simulation.WIDTH / 2,
   );
-  container.scrollTop = Math.max(
-    0,
-    (container.scrollHeight - container.clientHeight) / 2,
+  const nextY = clampOffset(
+    roundParamNumber(centerY - simulation.HEIGHT / 2),
+    simulation.HEIGHT / 2,
   );
-}
-
-/** Update grab cursors on whichever container can currently be panned. */
-function refreshPanState(): void {
-  for (const element of [stage, canvasShell]) {
-    const pannable =
-      element.scrollWidth > element.clientWidth + 1 ||
-      element.scrollHeight > element.clientHeight + 1;
-    element.classList.toggle("is-pannable", pannable);
+  // Ignore sub-pixel scroll rounding (e.g., the initial centring scroll) so it
+  // does not pollute the shared URL with a tiny zx/zy value.
+  const scale = getBaseScale() * config.zoomFactor;
+  const tolerance = scale > 0 ? 1 / scale : 1;
+  if (
+    Math.abs(nextX - config.zoomX) > tolerance ||
+    Math.abs(nextY - config.zoomY) > tolerance
+  ) {
+    config.zoomX = nextX;
+    config.zoomY = nextY;
+    scheduleUrlUpdate();
   }
 }
 
-/** Centre the canvas (where the ant starts) after a size or mode change. */
-function centerCanvasView(): void {
-  centerScroll(activeScrollContainer());
-  refreshPanState();
+/** Apply a new zoom factor and view centre (in simulation pixels). */
+function applyViewState(
+  zoomFactor: number,
+  centerX: number,
+  centerY: number,
+  immediateUrl: boolean,
+): void {
+  const nextZoom = roundParamNumber(clampZoomFactor(zoomFactor));
+  const nextX = clampOffset(
+    roundParamNumber(centerX - simulation.WIDTH / 2),
+    simulation.WIDTH / 2,
+  );
+  const nextY = clampOffset(
+    roundParamNumber(centerY - simulation.HEIGHT / 2),
+    simulation.HEIGHT / 2,
+  );
+  if (
+    nextZoom === config.zoomFactor &&
+    nextX === config.zoomX &&
+    nextY === config.zoomY
+  ) {
+    return;
+  }
+  config.zoomFactor = nextZoom;
+  config.zoomX = nextX;
+  config.zoomY = nextY;
+  layoutCanvas();
+  if (immediateUrl) updateUrl();
+  else scheduleUrlUpdate();
+}
+
+/** Convert client coordinates to simulation coordinates. */
+function clientToSimulationPoint(
+  clientX: number,
+  clientY: number,
+  clampToCanvas: boolean,
+): { x: number; y: number } {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return { x: simulation.WIDTH / 2, y: simulation.HEIGHT / 2 };
+  }
+  let x = ((clientX - rect.left) / rect.width) * simulation.WIDTH;
+  let y = ((clientY - rect.top) / rect.height) * simulation.HEIGHT;
+  if (clampToCanvas) {
+    x = Math.min(simulation.WIDTH, Math.max(0, x));
+    y = Math.min(simulation.HEIGHT, Math.max(0, y));
+  }
+  return { x, y };
+}
+
+/**
+ * Zoom while keeping the simulation point under (clientX, clientY) fixed at
+ * that same screen location.
+ */
+function zoomAtViewportPoint(
+  nextZoomFactor: number,
+  clientX: number,
+  clientY: number,
+  immediateUrl: boolean,
+): void {
+  const nextZoom = clampZoomFactor(roundParamNumber(nextZoomFactor));
+  if (nextZoom === config.zoomFactor) return;
+  const baseScale = getBaseScale();
+  const newScale = baseScale * nextZoom;
+  const anchor = getViewAnchorCenter();
+  const simPoint = clientToSimulationPoint(clientX, clientY, true);
+  const centerX = simPoint.x + (anchor.x - clientX) / newScale;
+  const centerY = simPoint.y + (anchor.y - clientY) / newScale;
+  applyViewState(nextZoom, centerX, centerY, immediateUrl);
+}
+
+function handleWheel(event: WheelEvent): void {
+  if (document.fullscreenElement !== canvasShell) return;
+  event.preventDefault();
+  let deltaY = event.deltaY;
+  if (event.deltaMode === 1) deltaY *= 16;
+  else if (event.deltaMode === 2) deltaY *= window.innerHeight;
+  if (deltaY === 0) return;
+  const factor = Math.exp(-deltaY * 0.0015);
+  zoomAtViewportPoint(
+    config.zoomFactor * factor,
+    event.clientX,
+    event.clientY,
+    true,
+  );
 }
 
 function bindSimulationToCanvas(): void {
@@ -277,7 +440,6 @@ function bindSimulationToCanvas(): void {
 
   needsRender = true;
   layoutCanvas();
-  centerCanvasView();
   renderFrame(); // Draw the reset state immediately, even while paused.
   trailOverlay.resize(simulation.WIDTH, simulation.HEIGHT);
   resetTrailOverlay();
@@ -320,6 +482,7 @@ function writeInputsFromConfig(): void {
   rulesInput.value = config.rules;
   widthInput.value = String(config.width);
   heightInput.value = String(config.height);
+  writeTrailControlsFromConfig();
 }
 
 function updateUrl(): void {
@@ -333,6 +496,14 @@ function updateUrl(): void {
   }
 }
 
+function scheduleUrlUpdate(): void {
+  if (urlUpdateFrame !== null) return;
+  urlUpdateFrame = requestAnimationFrame(() => {
+    urlUpdateFrame = null;
+    updateUrl();
+  });
+}
+
 function updatePageMetadata(): void {
   document.title = `Langton's Ant — ${config.rules} · ${config.width}×${config.height}`;
   tagline.textContent = `${config.rules.length}-state eight-way bitmap turmite`;
@@ -344,8 +515,10 @@ function updatePageMetadata(): void {
  * which resets the pixels, the chicken's position/direction and its step count,
  * then the URL is updated so the new state can be shared.
  */
-function rebuildSimulation(nextConfig: ChickenConfig): void {
-  config = nextConfig;
+function rebuildSimulation(nextConfig: AppConfig): void {
+  const sizeChanged =
+    nextConfig.width !== config.width || nextConfig.height !== config.height;
+  config = sizeChanged ? { ...nextConfig, zoomX: 0, zoomY: 0 } : nextConfig;
   simulation = new ChickenSimulation(
     config.width,
     config.height,
@@ -438,7 +611,7 @@ function handleDimensionInput(field: "width" | "height"): void {
     return;
   }
 
-  const nextConfig: ChickenConfig = { ...config, [field]: value };
+  const nextConfig: AppConfig = { ...config, [field]: value };
   if (nextConfig.width * nextConfig.height > MAX_PIXELS) {
     markFieldInvalid(field, PIXEL_BUDGET_MESSAGE);
     return;
@@ -472,7 +645,17 @@ function handleInputBlur(field: FieldName): void {
 function handlePopState(): void {
   const nextConfig = parseConfigFromSearch(window.location.search);
   if (!configsEqual(nextConfig, config)) {
-    rebuildSimulation(nextConfig);
+    const simulationChanged =
+      nextConfig.rules !== config.rules ||
+      nextConfig.width !== config.width ||
+      nextConfig.height !== config.height;
+    if (simulationChanged) {
+      rebuildSimulation(nextConfig);
+    } else {
+      config = nextConfig;
+      writeTrailControlsFromConfig();
+      layoutCanvas();
+    }
   }
 
   clearFieldError();
@@ -530,7 +713,7 @@ function applyResolution(width: number, height: number): void {
   heightInput.value = String(height);
   closeResolutionPicker();
 
-  const nextConfig: ChickenConfig = { ...config, width, height };
+  const nextConfig: AppConfig = { ...config, width, height };
   if (!configsEqual(nextConfig, config)) {
     rebuildSimulation(nextConfig);
   } else {
@@ -564,9 +747,23 @@ function resetTrailOverlay(): void {
 // Trail colour and fade controls
 // ---------------------------------------------------------------------------
 
+function writeTrailControlsFromConfig(): void {
+  trailFadeMs = config.trailFadeMs;
+  trailColorInput.value = config.trailColor;
+  syncTrailFadeControls(trailFadeMs);
+  trailExponentialInput.checked = config.trailExponential;
+  trailOverlay.setColor(config.trailColor);
+  trailOverlay.setFadeMs(config.trailFadeMs);
+  trailOverlay.setExponential(config.trailExponential);
+}
+
 function setTrailFadeMs(ms: number): void {
   trailFadeMs = ms;
   trailOverlay.setFadeMs(ms);
+  if (config.trailFadeMs !== ms) {
+    config.trailFadeMs = ms;
+    scheduleUrlUpdate();
+  }
 }
 
 function syncTrailFadeControls(ms: number): void {
@@ -577,11 +774,25 @@ function syncTrailFadeControls(ms: number): void {
 }
 
 function handleTrailColorInput(): void {
-  trailOverlay.setColor(trailColorInput.value);
+  const color = normalizeTrailColor(trailColorInput.value);
+  if (color === null) return;
+  if (trailColorInput.value !== color) {
+    trailColorInput.value = color;
+  }
+  trailOverlay.setColor(color);
+  if (config.trailColor !== color) {
+    config.trailColor = color;
+    scheduleUrlUpdate();
+  }
 }
 
 function handleTrailExponentialChange(): void {
-  trailOverlay.setExponential(trailExponentialInput.checked);
+  const enabled = trailExponentialInput.checked;
+  trailOverlay.setExponential(enabled);
+  if (config.trailExponential !== enabled) {
+    config.trailExponential = enabled;
+    scheduleUrlUpdate();
+  }
 }
 
 function handleTrailFadeSliderInput(): void {
@@ -633,9 +844,9 @@ function resetSimulation(chx?: number, chy?: number): void {
 }
 
 /**
- * Map a client-space point to a simulation cell. In fullscreen the canvas uses
- * object-fit: contain, so the rendered image can be letterboxed inside the
- * canvas element; points in the letterbox area return null.
+ * Map a client-space point to a simulation cell using the canvas's actual
+ * rendered rectangle (valid under zooming, panning, scrolling, and
+ * fullscreen). Points outside the canvas return null.
  */
 function canvasPointToCell(
   clientX: number,
@@ -643,25 +854,12 @@ function canvasPointToCell(
 ): { x: number; y: number } | null {
   const rect = canvas.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return null;
-
-  let contentLeft = rect.left;
-  let contentTop = rect.top;
-  let contentWidth = rect.width;
-  let contentHeight = rect.height;
-
-  if (getComputedStyle(canvas).objectFit === "contain") {
-    const scale = Math.min(
-      rect.width / simulation.WIDTH,
-      rect.height / simulation.HEIGHT,
-    );
-    contentWidth = simulation.WIDTH * scale;
-    contentHeight = simulation.HEIGHT * scale;
-    contentLeft = rect.left + (rect.width - contentWidth) / 2;
-    contentTop = rect.top + (rect.height - contentHeight) / 2;
-  }
-
-  const x = Math.floor(((clientX - contentLeft) / contentWidth) * simulation.WIDTH);
-  const y = Math.floor(((clientY - contentTop) / contentHeight) * simulation.HEIGHT);
+  const x = Math.floor(
+    ((clientX - rect.left) / rect.width) * simulation.WIDTH,
+  );
+  const y = Math.floor(
+    ((clientY - rect.top) / rect.height) * simulation.HEIGHT,
+  );
   if (x < 0 || y < 0 || x >= simulation.WIDTH || y >= simulation.HEIGHT) {
     return null;
   }
@@ -745,13 +943,11 @@ function updateFullscreenButton(): void {
   fullscreenButton.setAttribute("aria-label", label);
   fullscreenButton.title = `${label} (F or F11)`;
 
-  // Re-layout (when leaving fullscreen), re-centre the canvas and refresh pan
-  // cursors once the fullscreen layout change has taken effect.
+  cancelGestures();
   layoutCanvas();
-  centerCanvasView();
   requestAnimationFrame(() => {
     layoutCanvas();
-    centerCanvasView();
+    refreshPanState();
   });
 }
 
@@ -824,53 +1020,239 @@ function isTextEntryTarget(target: EventTarget | null): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Drag-to-pan (mouse/pen; touch devices scroll the stage natively)
+// Drag-to-pan and touch pinch-zoom gestures
 // ---------------------------------------------------------------------------
 
-function handlePanPointerDown(event: PointerEvent): void {
-  if (event.pointerType === "touch" || event.button !== 0 || !event.isPrimary) return;
-  if (panPointerId !== null) return;
+interface TouchPoint {
+  x: number;
+  y: number;
+}
 
-  const container = activeScrollContainer();
-  if (
-    container.scrollWidth <= container.clientWidth &&
-    container.scrollHeight <= container.clientHeight
-  ) {
+const touchPoints = new Map<number, TouchPoint>();
+let singlePan: {
+  pointerId: number;
+  pointerType: string;
+  startX: number;
+  startY: number;
+  startCenterX: number;
+  startCenterY: number;
+  startScale: number;
+  moved: boolean;
+} | null = null;
+let pinchGesture: {
+  startDistance: number;
+  startZoom: number;
+  anchorSimX: number;
+  anchorSimY: number;
+} | null = null;
+
+function gestureCaptureTarget(): HTMLElement {
+  return document.fullscreenElement === canvasShell ? canvasShell : stage;
+}
+
+function capturePointer(pointerId: number): void {
+  const target = gestureCaptureTarget();
+  try {
+    if (!target.hasPointerCapture(pointerId)) {
+      target.setPointerCapture(pointerId);
+    }
+  } catch {
+    // Pointer capture is best-effort.
+  }
+}
+
+function releasePointerCapture(pointerId: number): void {
+  for (const target of [stage, canvasShell]) {
+    if (target.hasPointerCapture(pointerId)) {
+      target.releasePointerCapture(pointerId);
+    }
+  }
+}
+
+function setPanningClass(active: boolean): void {
+  if (active) {
+    gestureCaptureTarget().classList.add("is-panning");
+  } else {
+    stage.classList.remove("is-panning");
+    canvasShell.classList.remove("is-panning");
+  }
+}
+
+function distanceBetween(a: TouchPoint, b: TouchPoint): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function midpointBetween(a: TouchPoint, b: TouchPoint): TouchPoint {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+function startSinglePan(
+  pointerId: number,
+  pointerType: string,
+  clientX: number,
+  clientY: number,
+): void {
+  const center = getViewCenter();
+  singlePan = {
+    pointerId,
+    pointerType,
+    startX: clientX,
+    startY: clientY,
+    startCenterX: center.x,
+    startCenterY: center.y,
+    startScale: getBaseScale() * config.zoomFactor,
+    moved: false,
+  };
+}
+
+function startPinch(): void {
+  singlePan = null;
+  const points = [...touchPoints.values()];
+  if (points.length < 2) {
+    pinchGesture = null;
+    return;
+  }
+  const [a, b] = points;
+  const mid = midpointBetween(a, b);
+  const anchorSim = clientToSimulationPoint(mid.x, mid.y, true);
+  pinchGesture = {
+    startDistance: Math.max(1, distanceBetween(a, b)),
+    startZoom: config.zoomFactor,
+    anchorSimX: anchorSim.x,
+    anchorSimY: anchorSim.y,
+  };
+}
+
+function updatePinch(): void {
+  if (pinchGesture === null) return;
+  const points = [...touchPoints.values()];
+  if (points.length < 2) return;
+  const [a, b] = points;
+  const distance = Math.max(1, distanceBetween(a, b));
+  const mid = midpointBetween(a, b);
+  const nextZoom = clampZoomFactor(
+    pinchGesture.startZoom * (distance / pinchGesture.startDistance),
+  );
+  const newScale = getBaseScale() * nextZoom;
+  const anchorCenter = getViewAnchorCenter();
+  const centerX =
+    pinchGesture.anchorSimX + (anchorCenter.x - mid.x) / newScale;
+  const centerY =
+    pinchGesture.anchorSimY + (anchorCenter.y - mid.y) / newScale;
+  applyViewState(nextZoom, centerX, centerY, false);
+}
+
+function handlePanPointerDown(event: PointerEvent): void {
+  if (event.pointerType === "touch") {
+    if (touchPoints.has(event.pointerId)) return;
+    event.preventDefault();
+    touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    capturePointer(event.pointerId);
+    setPanningClass(true);
+    if (touchPoints.size === 1) {
+      pinchGesture = null;
+      startSinglePan(event.pointerId, "touch", event.clientX, event.clientY);
+    } else if (touchPoints.size === 2) {
+      startPinch();
+    }
     return;
   }
 
-  panPointerId = event.pointerId;
-  panContainer = container;
-  panStartX = event.clientX;
-  panStartY = event.clientY;
-  panStartScrollLeft = container.scrollLeft;
-  panStartScrollTop = container.scrollTop;
-  container.classList.add("is-panning");
-  try {
-    container.setPointerCapture(event.pointerId);
-  } catch {
-    // Pointer capture is best-effort (the pointer may already be gone).
+  if (event.button !== 0 || !event.isPrimary) return;
+  if (singlePan !== null || pinchGesture !== null || touchPoints.size > 0) {
+    return;
   }
+  startSinglePan(event.pointerId, event.pointerType, event.clientX, event.clientY);
+  capturePointer(event.pointerId);
+  setPanningClass(true);
+}
+
+function updateSinglePan(event: PointerEvent): void {
+  if (singlePan === null || singlePan.pointerId !== event.pointerId) return;
+  const dx = event.clientX - singlePan.startX;
+  const dy = event.clientY - singlePan.startY;
+  if (!singlePan.moved && Math.hypot(dx, dy) < 3) return;
+  singlePan.moved = true;
+  const scale = singlePan.startScale;
+  const centerX = singlePan.startCenterX - dx / scale;
+  const centerY = singlePan.startCenterY - dy / scale;
+  event.preventDefault();
+  applyViewState(config.zoomFactor, centerX, centerY, false);
 }
 
 function handlePanPointerMove(event: PointerEvent): void {
-  if (panPointerId !== event.pointerId || panContainer === null) return;
-  panContainer.scrollLeft = panStartScrollLeft - (event.clientX - panStartX);
-  panContainer.scrollTop = panStartScrollTop - (event.clientY - panStartY);
-  event.preventDefault();
+  if (event.pointerType === "touch") {
+    const point = touchPoints.get(event.pointerId);
+    if (point === undefined) return;
+    touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinchGesture !== null) {
+      event.preventDefault();
+      updatePinch();
+      return;
+    }
+    updateSinglePan(event);
+    return;
+  }
+  updateSinglePan(event);
 }
 
 function endPan(event: PointerEvent): void {
-  if (panPointerId !== event.pointerId) return;
-  const container = panContainer;
-  if (container !== null) {
-    container.classList.remove("is-panning");
-    if (container.hasPointerCapture(event.pointerId)) {
-      container.releasePointerCapture(event.pointerId);
+  if (event.pointerType === "touch") {
+    if (!touchPoints.has(event.pointerId)) return;
+    touchPoints.delete(event.pointerId);
+    releasePointerCapture(event.pointerId);
+
+    if (pinchGesture !== null) {
+      if (touchPoints.size < 2) {
+        pinchGesture = null;
+        if (touchPoints.size === 1) {
+          const [remainingId, remainingPoint] = [...touchPoints.entries()][0];
+          startSinglePan(
+            remainingId,
+            "touch",
+            remainingPoint.x,
+            remainingPoint.y,
+          );
+          capturePointer(remainingId);
+        } else {
+          singlePan = null;
+          setPanningClass(false);
+        }
+        updateUrl();
+      }
+    } else if (singlePan !== null && singlePan.pointerId === event.pointerId) {
+      const moved = singlePan.moved;
+      singlePan = null;
+      if (touchPoints.size === 0) {
+        setPanningClass(false);
+        if (moved) updateUrl();
+      }
     }
+    if (touchPoints.size === 0) {
+      setPanningClass(false);
+    }
+    return;
   }
-  panPointerId = null;
-  panContainer = null;
+
+  if (singlePan === null || singlePan.pointerId !== event.pointerId) return;
+  const moved = singlePan.moved;
+  singlePan = null;
+  releasePointerCapture(event.pointerId);
+  setPanningClass(false);
+  if (moved) updateUrl();
+}
+
+function cancelGestures(): void {
+  for (const pointerId of touchPoints.keys()) {
+    releasePointerCapture(pointerId);
+  }
+  touchPoints.clear();
+  if (singlePan !== null) {
+    releasePointerCapture(singlePan.pointerId);
+  }
+  singlePan = null;
+  pinchGesture = null;
+  setPanningClass(false);
 }
 
 function focusRulesInputAtEnd(): void {
@@ -1086,11 +1468,15 @@ function bindEvents(): void {
     closeResolutionPicker();
   });
 
-  stage.addEventListener("pointerdown", handlePanPointerDown);
-  canvasShell.addEventListener("pointerdown", handlePanPointerDown);
-  window.addEventListener("pointermove", handlePanPointerMove);
+  stage.addEventListener("pointerdown", handlePanPointerDown, { passive: false });
+  canvasShell.addEventListener("pointerdown", handlePanPointerDown, {
+    passive: false,
+  });
+  window.addEventListener("pointermove", handlePanPointerMove, { passive: false });
   window.addEventListener("pointerup", endPan);
   window.addEventListener("pointercancel", endPan);
+  stage.addEventListener("scroll", handleStageScroll, { passive: true });
+  canvasShell.addEventListener("wheel", handleWheel, { passive: false });
   // Listen on the stage so the double-click still works when pointer capture
   // during a pan retargets the event; canvasPointToCell rejects empty areas.
   stage.addEventListener("dblclick", handleCanvasDoubleClick);
@@ -1133,13 +1519,6 @@ function bindEvents(): void {
 function initialise(): void {
   setPaused(false);
   writeInputsFromConfig();
-  trailColorInput.value = TRAIL_COLOR;
-  trailFadeMs = TRAIL_FADE_MS;
-  syncTrailFadeControls(trailFadeMs);
-  trailExponentialInput.checked = false;
-  trailOverlay.setColor(TRAIL_COLOR);
-  trailOverlay.setFadeMs(trailFadeMs);
-  trailOverlay.setExponential(false);
   clearFieldError();
   bindSimulationToCanvas();
   updateSpeedDisplay();

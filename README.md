@@ -91,16 +91,41 @@ npm test         # run the simulation and URL-state unit tests
 
 ## Shareable URL
 
-`rules`, `width` and `height` are always kept in the query string using
+Every setting is kept in the query string using abbreviated names and
 `history.replaceState`, so copying the address bar reproduces the exact setup:
 
 ```text
-?rules=RLRLR&width=640&height=360
+?rs=RLRLR&w=640&h=360&tc=ffff00&tf=1000&te=0&zf=1.0&zx=0&zy=0
 ```
 
-Defaults are `?rules=RL&width=640&height=360` (matching `chicken.c`'s
-`1920/3 × 1080/3` and `"RL"`). Invalid or missing URL parameters fall back to
-the defaults, and unrelated query parameters/fragments are preserved.
+| Parameter | Meaning | Default |
+| --- | --- | --- |
+| `rs` | rule string (`L`, `R`, `U`, `/`, `\`) | `RL` |
+| `w` | WIDTH in pixels | `640` |
+| `h` | HEIGHT in pixels | `360` |
+| `tc` | trail colour, hex without `#` | `ffff00` |
+| `tf` | trail fade duration in milliseconds (0 and values over 1000 allowed) | `1000` |
+| `te` | trail exponential fade (`1` = exponential, `0` = linear) | `0` |
+| `zf` | zoom factor (0.25–16; scaled on top of fullscreen fit) | `1.0` |
+| `zx` | view-centre X offset from canvas centre, in simulation pixels | `0` |
+| `zy` | view-centre Y offset from canvas centre, in simulation pixels | `0` |
+
+Invalid or missing URL parameters fall back to defaults, unrelated query
+parameters/fragments are preserved, and `tc` also accepts a leading `#` or
+shorthand hex. Old long-form links using `rules`, `width` and `height` still
+load and are canonicalised to the abbreviated names.
+
+## Zoom and panning
+
+- **Windowed:** scrollbars, mouse/pen drag, and single-finger touch drag pan the
+  view; two-finger pinch zooms on touchscreens/tablets/phones. The scroll/touch
+  pan updates `zx`/`zy` in the URL.
+- **Fullscreen:** the mouse wheel zooms around the pointer; mouse/pen drag,
+  single-finger touch drag, and two-finger pinch zoom/pan also work. The current
+  zoom and pan offsets are written to `zf`, `zx`, and `zy` in the URL.
+- Zooming keeps the simulation point under the pointer/pinch midpoint fixed.
+  Changing WIDTH or HEIGHT resets `zx`/`zy` to centre the new canvas while
+  keeping the zoom factor.
 
 ## Code map
 
@@ -111,7 +136,9 @@ the defaults, and unrelated query parameters/fragments are preserved.
   `ImageData` buffer, which `putImageData` uploads to the canvas each frame.
 - `src/trail.ts` — WebGL ping-pong trail overlay: fragment-shader fade,
   ant/visited-cell stamping, configurable colour and fade time.
-- `src/urlState.ts` — parsing/building of `?rules=&width=&height=`.
+- `src/urlState.ts` — parsing/building of the abbreviated URL parameters
+  (`rs`, `w`, `h`, `tc`, `tf`, `te`, `zf`, `zx`, `zy`), including legacy
+  `rules`/`width`/`height` compatibility.
 - `src/main.ts` — inputs, URL sync, keyboard/button controls and the
   `requestAnimationFrame` loop (with the same `0.99`/`0.01` FPS smoothing as
   the C title bar).

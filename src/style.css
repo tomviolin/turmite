@@ -403,6 +403,7 @@ input:focus-visible {
   overflow: auto;
   padding: 14px;
   overscroll-behavior: contain;
+  touch-action: none;
 }
 
 /* Firefox (and browsers without WebKit scrollbar pseudo-elements) use the
@@ -500,19 +501,29 @@ input:focus-visible {
   image-rendering: pixelated;
 }
 
-/* Fullscreen shows the canvas alone, stretched as large as the screen allows
-   while preserving the simulation's aspect ratio. Nearest-neighbour rendering
-   (image-rendering: pixelated) keeps the scaled pixels crisp instead of
-   blurring them. Letterboxing matches palette state 0 (#101018). */
+/* Fullscreen shows the canvas alone, fitted/zoomed to the screen with the
+   canvas and trail overlay positioned by JS CSS variables. Nearest-neighbour
+   rendering keeps scaled pixels crisp; letterboxing matches palette state 0. */
 #canvas-shell:fullscreen {
   width: 100vw !important;
   height: 100vh !important;
   max-width: none !important;
   max-height: none !important;
   overflow: hidden;
+  touch-action: none;
   border-radius: 0;
   background: #101018;
   box-shadow: none;
+}
+
+#canvas-shell:fullscreen.is-pannable {
+  cursor: grab;
+}
+
+#canvas-shell:fullscreen.is-panning {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 #canvas-shell:fullscreen::backdrop {
@@ -521,11 +532,15 @@ input:focus-visible {
 
 #canvas-shell:fullscreen #canvas,
 #canvas-shell:fullscreen #trail-canvas {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: auto;
+  left: var(--canvas-left, 0px);
+  top: var(--canvas-top, 0px);
+  width: var(--canvas-width, 100%);
+  height: var(--canvas-height, 100%);
   max-width: none;
   max-height: none;
-  object-fit: contain;
+  object-fit: fill;
   image-rendering: -moz-crisp-edges;
   image-rendering: crisp-edges;
   image-rendering: pixelated;
