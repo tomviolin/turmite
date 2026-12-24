@@ -125,6 +125,7 @@ describe("parseConfigFromSearch", () => {
     expect(parseConfigFromSearch("?rs=r1l!xR").rules).toBe("RLR");
     expect(parseConfigFromSearch("?rs=r%2Fl%5CxR").rules).toBe("R/L\\R");
     expect(parseConfigFromSearch("?rs=u1R%2Fl").rules).toBe("UR/L");
+    expect(parseConfigFromSearch("?rs=r0l%2Fu").rules).toBe("R0L/U");
     expect(parseConfigFromSearch("?rs=/\\/\\").rules).toBe("/\\/\\");
     expect(parseConfigFromSearch("?rs=LRRRRRRRRRRRR")).toEqual({
       ...defaults,

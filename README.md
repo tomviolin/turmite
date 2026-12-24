@@ -24,14 +24,15 @@ npm test         # run the simulation and URL-state unit tests
 
 - **Rule string** (single-line input directly below the canvas): 1–12 steps
   made of `L` (quarter turn left), `R` (quarter turn right), `U` (180° turn),
-  `\` (eighth turn left) and `/` (eighth turn right). Quarter turns keep the ant
-  on the four cardinal directions, `U` reverses it, and the eighth turns move
-  it onto the diagonals, giving all eight compass directions. Each step is the
+  `0` (go straight, no turn), `\` (eighth turn left) and `/` (eighth turn
+  right). Quarter turns keep the ant on the four cardinal directions, `U`
+  reverses it, `0` keeps its current direction, and the eighth turns move it
+  onto the diagonals, giving all eight compass directions. Each step is the
   rule for one logical colour, up to the 12 palette entries. Only `L`, `l`,
-  `R`, `r`, `U`, `u`, `/` and `\` are accepted: lowercase letters are
+  `R`, `r`, `U`, `u`, `0`, `/` and `\` are accepted: lowercase letters are
   immediately shown as uppercase, and every other typed or pasted character is
   ignored. Steps beyond the 12th are ignored too.
-- **Global rule keys** (outside fullscreen): pressing `R`, `L`, `U`, `/` or `\`
+- **Global rule keys** (outside fullscreen): pressing `R`, `L`, `U`, `0`, `/` or `\`
   while focus is outside the rule box focuses the rule string and appends that
   step. When the rule string itself has focus, those keys and `Backspace` have
   no global special behavior: editing is normal inside the rule input (insert
@@ -100,7 +101,7 @@ npm test         # run the simulation and URL-state unit tests
 - **Fullscreen** shows the canvas by itself; the header, inputs, status and
   controls are all hidden and inert. Press `F`, `F11`, `Esc`, or the fullscreen
   button to leave fullscreen and change parameters. Inside fullscreen, `↑` / `↓`
-  still change operations per frame, while `R`, `L`, `U`, `/`, `\` and
+  still change operations per frame, while `R`, `L`, `U`, `0`, `/`, `\` and
   `Backspace` have no effect.
 
 ## Shareable URL
@@ -114,7 +115,7 @@ Every setting is kept in the query string using abbreviated names and
 
 | Parameter | Meaning | Default |
 | --- | --- | --- |
-| `rs` | rule string (`L`, `R`, `U`, `/`, `\`) | `RL` |
+| `rs` | rule string (`L`, `R`, `U`, `0`, `/`, `\`) | `RL` |
 | `w` | WIDTH in pixels | `640` |
 | `h` | HEIGHT in pixels | `360` |
 | `tc` | trail colour, hex without `#` | `ffff00` |

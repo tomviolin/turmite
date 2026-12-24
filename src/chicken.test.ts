@@ -43,13 +43,15 @@ describe("C constants and helpers", () => {
     expect(sanitizeRuleString("L")).toBe("L");
     expect(sanitizeRuleString("R".repeat(MAX_RULES))).toBe("R".repeat(MAX_RULES));
 
-    // U-turns and eighth-turn characters are accepted and preserved.
+    // Straight, U-turns and eighth-turn characters are accepted and preserved.
     expect(sanitizeRuleString("/")).toBe("/");
     expect(sanitizeRuleString("\\")).toBe("\\");
     expect(sanitizeRuleString("u")).toBe("U");
+    expect(sanitizeRuleString("0")).toBe("0");
+    expect(sanitizeRuleString("r0l")).toBe("R0L");
     expect(sanitizeRuleString("r/l\\l")).toBe("R/L\\L");
     expect(sanitizeRuleString("r/u\\l")).toBe("R/U\\L");
-    expect(sanitizeRuleString("RLU/\\X!R")).toBe("RLU/\\R");
+    expect(sanitizeRuleString("RLU0/\\X!R")).toBe("RLU0/\\R");
 
     expect(sanitizeRuleString("")).toBe("");
     expect(sanitizeRuleString("RLX")).toBe("RL");
@@ -68,6 +70,8 @@ describe("C constants and helpers", () => {
     expect(normalizeRuleString("r1l 2r!")).toBe("RLR");
     expect(normalizeRuleString("r/l\\r")).toBe("R/L\\R");
     expect(normalizeRuleString("r/u\\u")).toBe("R/U\\U");
+    expect(normalizeRuleString("0")).toBe("0");
+    expect(normalizeRuleString("r0u/l")).toBe("R0U/L");
     expect(normalizeRuleString("R".repeat(MAX_RULES + 1))).toBe("R".repeat(MAX_RULES));
 
     expect(normalizeRuleString("")).toBeNull();
@@ -111,6 +115,7 @@ describe("ChickenSimulation", () => {
       ["L", 0, 4, 3], // east -> north (90° left)
       ["U", 6, 3, 4], // east -> west (180°)
       ["u", 6, 3, 4], // lowercase u behaves as U
+      ["0", 2, 5, 4], // east stays east (no turn), moves straight
       ["/", 3, 5, 5], // east -> south-east (45° right)
       ["\\", 1, 5, 3], // east -> north-east (45° left)
     ];
@@ -280,5 +285,9 @@ describe("ChickenSimulation", () => {
     const withUturn = new ChickenSimulation(10, 10, "r/u\\!x");
     expect(withUturn.chrulestring).toBe("R/U\\");
     expect(withUturn.nrules).toBe(4);
+
+    const withStraight = new ChickenSimulation(10, 10, "r0l!x");
+    expect(withStraight.chrulestring).toBe("R0L");
+    expect(withStraight.nrules).toBe(3);
   });
 });

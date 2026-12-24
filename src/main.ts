@@ -25,8 +25,8 @@ import {
 } from "./urlState";
 
 const DEFAULT_SETTINGS_MESSAGE =
-  "L/R turn 1/4; U turns 180°; \\ turns 1/8 left, / turns 1/8 right. Any change restarts the canvas.";
-const EMPTY_RULES_MESSAGE = "Enter at least one rule step using L, R, U, / or \\.";
+  "L/R turn 1/4; U turns 180°; 0 goes straight; \\ turns 1/8 left, / turns 1/8 right. Any change restarts the canvas.";
+const EMPTY_RULES_MESSAGE = "Enter at least one rule step using L, R, U, 0, / or \\.";
 const PIXEL_BUDGET_MESSAGE = `WIDTH × HEIGHT can be at most ${MAX_PIXELS.toLocaleString("en-US")} pixels.`;
 const FPS_SMOOTHING = 0.99;
 // Cap trail samples per frame; large ops/frame values are evenly subsampled.
@@ -683,7 +683,7 @@ function commitRulesValue(value: string): void {
 
 /**
  * Called for every edit of the rule box (typing, paste, drag-drop, ...).
- * Lowercase is uppercased, anything except L, R, U, / and \ is ignored, extra
+ * Lowercase is uppercased, anything except L, R, U, 0, / and \ is ignored, extra
  * steps past the 12-colour palette limit are dropped, and the caret is mapped
  * over the characters that were removed.
  */
@@ -1404,6 +1404,7 @@ function ruleCharacterForKey(key: string): RuleCharacter | null {
   if (lower === "r") return "R";
   if (lower === "l") return "L";
   if (lower === "u") return "U";
+  if (key === "0") return "0";
   if (key === "/") return "/";
   if (key === "\\") return "\\";
   return null;
