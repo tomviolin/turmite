@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07080c" />
+    <meta
+      name="description"
+      content="Langton's Ant — an interactive eight-way bitmap turmite, ported from chicken.c."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Langton's Ant — eight-way bitmap turmite</title>
+  </head>
+  <body>
+    <div id="app" class="app" data-paused="false">
+      <header class="topbar" id="topbar">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#151926" />
+            <rect x="7" y="7" width="10" height="10" rx="2.5" fill="#E63946" />
+            <rect x="19" y="7" width="10" height="10" rx="2.5" fill="#F4A261" />
+            <rect x="7" y="19" width="10" height="10" rx="2.5" fill="#2A9D8F" />
+            <rect x="19" y="19" width="10" height="10" rx="2.5" fill="#00BBF9" />
+            <rect x="14.5" y="14.5" width="7" height="7" rx="1.75" fill="#E9C46A" />
+          </svg>
+          <div class="brand-copy">
+            <h1>Langton's Ant</h1>
+            <p id="tagline">2-state eight-way bitmap turmite</p>
+          </div>
+        </div>
+
+        <div class="status" title="Simulation status and smoothed frames per second">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-label" id="status-label">Running</span>
+          <span class="status-sep" aria-hidden="true"></span>
+          <span class="status-fps" id="fps-label">-- fps</span>
+        </div>
+
+        <div class="toolbar" role="group" aria-label="Simulation controls">
+          <div class="speed" role="group" aria-label="Operations per frame">
+            <button
+              id="slower-button"
+              type="button"
+              aria-label="Halve operations per frame"
+              title="Halve ops per frame (↓)"
+            >
+              −
+            </button>
+            <span class="speed-value">
+              <span id="ops-label">1,000</span>
+              <span class="speed-unit">ops/frame</span>
+            </span>
+            <button
+              id="faster-button"
+              type="button"
+              aria-label="Double operations per frame"
+              title="Double ops per frame (↑)"
+            >
+              +
+            </button>
+          </div>
+
+          <button id="reset-button" class="btn" type="button" title="Restart the simulation">
+            <svg
+              class="icon"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 8a5 5 0 1 0 1.6-3.7" />
+              <path d="M3 2.8v3.4h3.4" />
+            </svg>
+            <span>Reset</span>
+          </button>
+
+          <button
+            id="pause-button"
+            class="btn btn--primary"
+            type="button"
+            aria-label="Pause simulation"
+            title="Pause (Space)"
+          >
+            <svg class="icon icon-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="3.5" y="2.5" width="3" height="11" rx="1" />
+              <rect x="9.5" y="2.5" width="3" height="11" rx="1" />
+            </svg>
+            <svg class="icon icon-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path
+                d="M4.6 2.8v10.4c0 .7.8 1.1 1.4.7l7.3-5.2c.5-.4.5-1.1 0-1.5L6 2.1c-.6-.4-1.4 0-1.4.7Z"
+              />
+            </svg>
+            <span id="pause-label">Pause</span>
+          </button>
+
+          <button
+            id="fullscreen-button"
+            class="btn btn--icon"
+            type="button"
+            data-fullscreen="false"
+            aria-label="Enter fullscreen"
+            title="Enter fullscreen (F or F11)"
+          >
+            <svg
+              class="icon icon-expand"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 2.5H2.5V6" />
+              <path d="M10 2.5h3.5V6" />
+              <path d="M13.5 10v3.5H10" />
+              <path d="M2.5 10v3.5H6" />
+            </svg>
+            <svg
+              class="icon icon-collapse"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2.5 6H6V2.5" />
+              <path d="M13.5 6H10V2.5" />
+              <path d="M10 13.5V10h3.5" />
+              <path d="M6 13.5V10H2.5" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="stage" id="stage" aria-label="Simulation canvas">
+          <div class="canvas-frame" id="canvas-frame">
+            <div class="canvas-shell" id="canvas-shell">
+              <canvas id="canvas" width="640" height="360" role="img" aria-label="Langton's Ant simulation">
+                Your browser does not support the canvas element.
+              </canvas>
+            </div>
+            <div class="paused-badge" id="paused-badge" hidden>Paused</div>
+          </div>
+        </section>
+
+        <section class="control-deck" id="control-deck" aria-label="Simulation parameters">
+          <form id="settings-form" class="settings" novalidate autocomplete="off">
+            <div class="field field--rules">
+              <label for="rules-input">Rule string</label>
+              <input
+                id="rules-input"
+                name="rules"
+                type="text"
+                value="RL"
+                maxlength="12"
+                placeholder="RL"
+                spellcheck="false"
+                autocapitalize="characters"
+                autocomplete="off"
+                autocorrect="off"
+                aria-describedby="settings-message"
+              />
+            </div>
+
+            <div class="dimensions" id="dimensions">
+              <div class="field field--number">
+                <label for="width-input">WIDTH</label>
+                <div class="number-control">
+                  <input
+                    id="width-input"
+                    name="width"
+                    type="number"
+                    value="640"
+                    min="1"
+                    max="4096"
+                    step="1"
+                    inputmode="numeric"
+                    aria-describedby="settings-message"
+                    aria-controls="resolution-picker"
+                    aria-expanded="false"
+                  />
+                  <span class="unit" aria-hidden="true">px</span>
+                </div>
+              </div>
+
+              <span class="dimension-separator" aria-hidden="true">×</span>
+
+              <div class="field field--number">
+                <label for="height-input">HEIGHT</label>
+                <div class="number-control">
+                  <input
+                    id="height-input"
+                    name="height"
+                    type="number"
+                    value="360"
+                    min="1"
+                    max="4096"
+                    step="1"
+                    inputmode="numeric"
+                    aria-describedby="settings-message"
+                    aria-controls="resolution-picker"
+                    aria-expanded="false"
+                  />
+                  <span class="unit" aria-hidden="true">px</span>
+                </div>
+              </div>
+
+              <div
+                class="resolution-picker"
+                id="resolution-picker"
+                role="group"
+                aria-label="Common resolutions"
+                hidden
+              >
+                <p class="resolution-picker-title">Resolutions</p>
+                <div class="resolution-list">
+                  <button type="button" class="resolution-option" data-width="320" data-height="240">
+                    320 × 240
+                  </button>
+                  <button type="button" class="resolution-option" data-width="640" data-height="480">
+                    640 × 480
+                  </button>
+                  <button type="button" class="resolution-option" data-width="800" data-height="450">
+                    800 × 450
+                  </button>
+                  <button type="button" class="resolution-option" data-width="1024" data-height="576">
+                    1024 × 576
+                  </button>
+                  <button type="button" class="resolution-option" data-width="1280" data-height="720">
+                    1280 × 720
+                  </button>
+                  <button
+                    type="button"
+                    class="resolution-option"
+                    data-width="1920"
+                    data-height="1080"
+                  >
+                    1920 × 1080
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+
+          <p class="settings-message" id="settings-message" data-tone="hint" aria-live="polite">
+            L/R turn 1/4; \ turns 1/8 left, / turns 1/8 right. Any change restarts the canvas.
+          </p>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

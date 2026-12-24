@@ -1,0 +1,95 @@
+# Langton's Ant — web port
+
+A Vite + TypeScript port of `chicken.c`. The original 8-direction turmite runs
+on a `<canvas>` instead of an SDL texture, with the same palette, movement
+rules, step loop and adjustable `OPS_PER_FRAME`. The header tagline updates to
+show how many states the current rule string defines (for example
+“2-state eight-way bitmap turmite” for `RL`).
+
+## Run it
+
+```sh
+npm install
+npm run dev      # start the Vite dev server
+npm run build    # type-check and build to dist/
+npm run preview  # serve the production build
+npm test         # run the simulation and URL-state unit tests
+```
+
+## Controls
+
+- **Rule string** (single-line input directly below the canvas): 1–12 steps
+  made of `L` (quarter turn left), `R` (quarter turn right), `\` (eighth turn
+  left) and `/` (eighth turn right). Quarter turns keep the ant on the four
+  cardinal directions; the eighth turns move it onto the diagonals, giving all
+  eight compass directions. Each step is the rule for one logical colour, up
+  to the 12 palette entries. Only `L`, `l`, `R`, `r`, `/` and `\` are accepted:
+  lowercase letters are immediately shown as uppercase, and every other typed
+  or pasted character is ignored. Steps beyond the 12th are ignored too.
+- **Global rule keys** (outside fullscreen): pressing `R`, `L`, `/` or `\`
+  anywhere on the page focuses the rule string and appends that step; if the
+  rule string already has focus, the key types normally at the caret (still
+  uppercased and filtered). Pressing `Backspace` anywhere focuses the rule
+  string, removes its last character and leaves the caret at the end.
+- **WIDTH / HEIGHT**: canvas dimensions in pixels, from 1 to 4096 each, with a
+  combined maximum of 4,194,304 pixels (for example 4096 × 1024) to keep the
+  browser responsive. Focusing either box pops up a pick list of common
+  resolutions directly above the dimension fields (320 × 240, 640 × 480,
+  800 × 450, 1024 × 576, 1280 × 720 and 1920 × 1080). Picking one is optional:
+  both inputs are replaced with the chosen resolution and the simulation
+  restarts; typing in the inputs works exactly as before. Clicking elsewhere or
+  pressing `Esc` closes the list.
+- Changing any valid parameter immediately **resets the canvas** and the ant
+  (blank background, centre cell, facing east) and updates the URL. An empty
+  rule string or an invalid dimension shows a message and is discarded on blur.
+- `Space` pauses/resumes, `↑` / `↓` double/halve operations per frame (1 to
+  2,000,000), and `F` or `F11` toggles fullscreen. Arrow keys always adjust the
+  speed, and `F` / `F11` always toggle fullscreen, including while the rule
+  string or a WIDTH/HEIGHT input has focus (so arrows never move the caret or
+  step a number field, and F11 toggles the canvas rather than browser chrome).
+  Pause, Reset, speed and fullscreen are also available as buttons in the top
+  bar. (The C version's `R` reset key is now used for rule entry; use the Reset
+  button.)
+- **Display and panning**: the canvas is always shown at 1:1 pixel resolution
+  (one simulation pixel per CSS pixel) in both windowed and fullscreen modes.
+  When the canvas is larger than the windowed stage, the stage shows scrollbars
+  and supports drag-to-pan with the mouse or pen (touch devices scroll
+  natively); the view starts centred on the ant. Fullscreen also keeps the same
+  1:1 resolution, centred on screen, with hidden-scrollbar drag panning when
+  the canvas is larger than the display.
+- **Fullscreen** shows the canvas by itself; the header, inputs, status and
+  controls are all hidden and inert. Press `F`, `F11`, `Esc`, or the fullscreen
+  button to leave fullscreen and change parameters. Inside fullscreen, `↑` / `↓`
+  still change operations per frame, while `R`, `L`, `/`, `\` and `Backspace`
+  have no effect.
+
+## Shareable URL
+
+`rules`, `width` and `height` are always kept in the query string using
+`history.replaceState`, so copying the address bar reproduces the exact setup:
+
+```text
+?rules=RLRLR&width=640&height=360
+```
+
+Defaults are `?rules=RL&width=640&height=360` (matching `chicken.c`'s
+`1920/3 × 1080/3` and `"RL"`). Invalid or missing URL parameters fall back to
+the defaults, and unrelated query parameters/fragments are preserved.
+
+## Code map
+
+- `src/chicken.ts` — direct port of the C simulation. Keeps the analogous names
+  `PALETTE`, `dirx`, `diry`, `pixels`, `wcolors`, `chx`, `chy`, `chdir`,
+  `chrulestring`, `nrules` and `OPS_PER_FRAME` on `ChickenSimulation`.
+  ARGB palette colours are converted to packed RGBA words for a shared
+  `ImageData` buffer, which `putImageData` uploads to the canvas each frame.
+- `src/urlState.ts` — parsing/building of `?rules=&width=&height=`.
+- `src/main.ts` — inputs, URL sync, keyboard/button controls and the
+  `requestAnimationFrame` loop (with the same `0.99`/`0.01` FPS smoothing as
+  the C title bar).
+- `src/style.css`, `index.html` — page layout, scrollable/1:1 canvas stage,
+  resolution picker and styling.
+
+One deliberate tidy-up from the original: pressing the C `r` key reset `chdir`
+to `0`, while start-up used `2`. Here every reset (input change or Reset
+button) uses the initial `chdir = 2`.
