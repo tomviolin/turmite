@@ -20,14 +20,15 @@ npm test         # run the simulation and URL-state unit tests
 ## Controls
 
 - **Rule string** (single-line input directly below the canvas): 1–12 steps
-  made of `L` (quarter turn left), `R` (quarter turn right), `\` (eighth turn
-  left) and `/` (eighth turn right). Quarter turns keep the ant on the four
-  cardinal directions; the eighth turns move it onto the diagonals, giving all
-  eight compass directions. Each step is the rule for one logical colour, up
-  to the 12 palette entries. Only `L`, `l`, `R`, `r`, `/` and `\` are accepted:
-  lowercase letters are immediately shown as uppercase, and every other typed
-  or pasted character is ignored. Steps beyond the 12th are ignored too.
-- **Global rule keys** (outside fullscreen): pressing `R`, `L`, `/` or `\`
+  made of `L` (quarter turn left), `R` (quarter turn right), `U` (180° turn),
+  `\` (eighth turn left) and `/` (eighth turn right). Quarter turns keep the ant
+  on the four cardinal directions, `U` reverses it, and the eighth turns move
+  it onto the diagonals, giving all eight compass directions. Each step is the
+  rule for one logical colour, up to the 12 palette entries. Only `L`, `l`,
+  `R`, `r`, `U`, `u`, `/` and `\` are accepted: lowercase letters are
+  immediately shown as uppercase, and every other typed or pasted character is
+  ignored. Steps beyond the 12th are ignored too.
+- **Global rule keys** (outside fullscreen): pressing `R`, `L`, `U`, `/` or `\`
   anywhere on the page focuses the rule string and appends that step; if the
   rule string already has focus, the key types normally at the caret (still
   uppercased and filtered). Pressing `Backspace` outside the WIDTH/HEIGHT
@@ -69,8 +70,8 @@ npm test         # run the simulation and URL-state unit tests
 - **Fullscreen** shows the canvas by itself; the header, inputs, status and
   controls are all hidden and inert. Press `F`, `F11`, `Esc`, or the fullscreen
   button to leave fullscreen and change parameters. Inside fullscreen, `↑` / `↓`
-  still change operations per frame, while `R`, `L`, `/`, `\` and `Backspace`
-  have no effect.
+  still change operations per frame, while `R`, `L`, `U`, `/`, `\` and
+  `Backspace` have no effect.
 
 ## Shareable URL
 

@@ -36,16 +36,18 @@ export interface ChickenConfig {
   height: number;
 }
 
-/** Accepted rule characters: quarter turns (L/R) and eighth turns (\ /). */
-export type RuleCharacter = "L" | "R" | "/" | "\\";
+/** Accepted rule characters: quarter turns (L/R), U-turn (U), eighth turns (\ /). */
+export type RuleCharacter = "L" | "R" | "U" | "/" | "\\";
 
 /**
  * Turn amount in eighth-turn steps for each rule character:
- * L/R are quarter turns (±2) and \ / are diagonal eighth turns (∓1).
+ * L/R are quarter turns (±2), U is a half turn (4) and \ / are diagonal
+ * eighth turns (∓1).
  */
 const TURN_STEPS: Record<RuleCharacter, number> = {
   L: -2,
   R: 2,
+  U: 4,
   "/": 1,
   "\\": -1,
 };
@@ -54,6 +56,7 @@ export function isRuleCharacter(character: string): character is RuleCharacter {
   return (
     character === "L" ||
     character === "R" ||
+    character === "U" ||
     character === "/" ||
     character === "\\"
   );
@@ -94,9 +97,9 @@ export function argbToRgba(argb: number): number {
 export const PALETTE_RGBA: readonly number[] = Object.freeze(PALETTE.map(argbToRgba));
 
 /**
- * Enforce the rule-string alphabet: lowercase l/r become uppercase L/R, the
- * slash and backslash (eighth turns) are kept as-is, every other character is
- * ignored, and anything past the 12th step is dropped. The result can be
+ * Enforce the rule-string alphabet: lowercase l/r/u become uppercase L/R/U,
+ * the slash and backslash (eighth turns) are kept as-is, every other character
+ * is ignored, and anything past the 12th step is dropped. The result can be
  * empty if the input contained no usable rule characters.
  */
 export function sanitizeRuleString(raw: string): string {
@@ -161,7 +164,7 @@ export class ChickenSimulation {
     const normalizedRules = normalizeRuleString(chrulestring);
     if (normalizedRules === null) {
       throw new RangeError(
-        `Invalid rule string "${chrulestring}"; use ${MIN_RULES}–${MAX_RULES} steps from L, R, / and \\.`,
+        `Invalid rule string "${chrulestring}"; use ${MIN_RULES}–${MAX_RULES} steps from L, R, U, / and \\.`,
       );
     }
 
@@ -220,8 +223,8 @@ export class ChickenSimulation {
       // Update chicken colour.
       cuc = (cuc + 1) % nrules;
 
-      // Update chicken direction: L/R quarter turns (±2), \ / eighth turns (∓1),
-      // giving all eight compass directions including the diagonals.
+      // Update chicken direction: L/R quarter turns (±2), U half turn (4),
+      // \ / eighth turns (∓1), giving all eight compass directions.
       chdir = (chdir + TURN_STEPS[cturn] + 8) % 8;
 
       // Paint the pixel at the current chicken position.

@@ -43,11 +43,13 @@ describe("C constants and helpers", () => {
     expect(sanitizeRuleString("L")).toBe("L");
     expect(sanitizeRuleString("R".repeat(MAX_RULES))).toBe("R".repeat(MAX_RULES));
 
-    // Eighth-turn characters are accepted and preserved.
+    // U-turns and eighth-turn characters are accepted and preserved.
     expect(sanitizeRuleString("/")).toBe("/");
     expect(sanitizeRuleString("\\")).toBe("\\");
+    expect(sanitizeRuleString("u")).toBe("U");
     expect(sanitizeRuleString("r/l\\l")).toBe("R/L\\L");
-    expect(sanitizeRuleString("RL/\\X!R")).toBe("RL/\\R");
+    expect(sanitizeRuleString("r/u\\l")).toBe("R/U\\L");
+    expect(sanitizeRuleString("RLU/\\X!R")).toBe("RLU/\\R");
 
     expect(sanitizeRuleString("")).toBe("");
     expect(sanitizeRuleString("RLX")).toBe("RL");
@@ -65,6 +67,7 @@ describe("C constants and helpers", () => {
     expect(normalizeRuleString("RLX")).toBe("RL");
     expect(normalizeRuleString("r1l 2r!")).toBe("RLR");
     expect(normalizeRuleString("r/l\\r")).toBe("R/L\\R");
+    expect(normalizeRuleString("r/u\\u")).toBe("R/U\\U");
     expect(normalizeRuleString("R".repeat(MAX_RULES + 1))).toBe("R".repeat(MAX_RULES));
 
     expect(normalizeRuleString("")).toBeNull();
@@ -101,11 +104,13 @@ describe("ChickenSimulation", () => {
     expect(sim.wcolors.every((color) => color === 0)).toBe(true);
   });
 
-  it("turns quarter-turns for L/R and eighth-turns for \\ and /", () => {
+  it("turns quarter-turns for L/R, half-turns for U and eighth-turns for \\ and /", () => {
     // Start in the centre of a 9×9 canvas facing east (chdir 2).
     const cases: Array<[rules: string, expectedChdir: number, x: number, y: number]> = [
       ["R", 4, 4, 5], // east -> south (90° right)
       ["L", 0, 4, 3], // east -> north (90° left)
+      ["U", 6, 3, 4], // east -> west (180°)
+      ["u", 6, 3, 4], // lowercase u behaves as U
       ["/", 3, 5, 5], // east -> south-east (45° right)
       ["\\", 1, 5, 3], // east -> north-east (45° left)
     ];
@@ -246,5 +251,9 @@ describe("ChickenSimulation", () => {
     const diagonal = new ChickenSimulation(10, 10, "r/l\\!x");
     expect(diagonal.chrulestring).toBe("R/L\\");
     expect(diagonal.nrules).toBe(4);
+
+    const withUturn = new ChickenSimulation(10, 10, "r/u\\!x");
+    expect(withUturn.chrulestring).toBe("R/U\\");
+    expect(withUturn.nrules).toBe(4);
   });
 });

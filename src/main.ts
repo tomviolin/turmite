@@ -15,8 +15,8 @@ import {
 import { buildShareUrl, configsEqual, parseConfigFromSearch } from "./urlState";
 
 const DEFAULT_SETTINGS_MESSAGE =
-  "L/R turn 1/4; \\ turns 1/8 left, / turns 1/8 right. Any change restarts the canvas.";
-const EMPTY_RULES_MESSAGE = "Enter at least one rule step using L, R, / or \\.";
+  "L/R turn 1/4; U turns 180°; \\ turns 1/8 left, / turns 1/8 right. Any change restarts the canvas.";
+const EMPTY_RULES_MESSAGE = "Enter at least one rule step using L, R, U, / or \\.";
 const PIXEL_BUDGET_MESSAGE = `WIDTH × HEIGHT can be at most ${MAX_PIXELS.toLocaleString("en-US")} pixels.`;
 const FPS_SMOOTHING = 0.99;
 // Ignore duplicate or near-simultaneous animation frames; otherwise a tiny
@@ -345,7 +345,7 @@ function commitRulesValue(value: string): void {
 
 /**
  * Called for every edit of the rule box (typing, paste, drag-drop, ...).
- * Lowercase is uppercased, anything except L, R, / and \ is ignored, extra
+ * Lowercase is uppercased, anything except L, R, U, / and \ is ignored, extra
  * steps past the 12-colour palette limit are dropped, and the caret is mapped
  * over the characters that were removed.
  */
@@ -762,6 +762,7 @@ function ruleCharacterForKey(key: string): RuleCharacter | null {
   const lower = key.length === 1 ? key.toLowerCase() : key;
   if (lower === "r") return "R";
   if (lower === "l") return "L";
+  if (lower === "u") return "U";
   if (key === "/") return "/";
   if (key === "\\") return "\\";
   return null;

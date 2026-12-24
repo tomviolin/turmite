@@ -29,10 +29,11 @@ describe("parseConfigFromSearch", () => {
     });
   });
 
-  it("uppercases rule strings and accepts L, R, / and \\", () => {
+  it("uppercases rule strings and accepts L, R, U, / and \\", () => {
     expect(parseConfigFromSearch("?rules=rlrlr").rules).toBe("RLRLR");
     expect(parseConfigFromSearch("?rules=r1l!xR").rules).toBe("RLR");
     expect(parseConfigFromSearch("?rules=r%2Fl%5CxR").rules).toBe("R/L\\R");
+    expect(parseConfigFromSearch("?rules=u1R%2Fl").rules).toBe("UR/L");
     expect(parseConfigFromSearch("?rules=/\\/\\").rules).toBe("/\\/\\");
     expect(parseConfigFromSearch("?rules=LRRRRRRRRRRRR")).toEqual({
       rules: "LRRRRRRRRRRR",
