@@ -153,6 +153,74 @@
           </div>
         </section>
 
+        <div class="canvas-caption" id="canvas-caption">
+          <span class="fullscreen-hint">Press F or F11 for full screen experience.</span>
+          <button
+            id="share-button"
+            class="share-button"
+            type="button"
+            aria-label="Share URL"
+            aria-controls="share-popup"
+            aria-expanded="false"
+            title="Share this simulation"
+          >
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <path d="M8.6 13.5l6.8 4" />
+              <path d="M15.4 6.5l-6.8 4" />
+            </svg>
+          </button>
+
+          <div class="share-popup" id="share-popup" role="group" aria-label="Share URL" hidden>
+            <div class="share-popup-row">
+              <input
+                id="share-url-input"
+                class="share-url-input"
+                type="text"
+                readonly
+                spellcheck="false"
+                aria-label="Current URL"
+              />
+              <button
+                id="copy-url-button"
+                class="copy-url-button"
+                type="button"
+                aria-label="Copy URL"
+                title="Copy URL"
+              >
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="9" y="9" width="11" height="11" rx="2" />
+                  <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+                </svg>
+              </button>
+            </div>
+            <label class="share-fullscreen-option" for="share-fullscreen-checkbox">
+              <input id="share-fullscreen-checkbox" type="checkbox" />
+              <span>open in fullscreen</span>
+            </label>
+          </div>
+        </div>
+
         <section class="control-deck" id="control-deck" aria-label="Simulation parameters">
           <form id="settings-form" class="settings" novalidate autocomplete="off">
             <div class="field field--rules">
@@ -271,7 +339,7 @@
                     min="0"
                     max="1000"
                     step="1"
-                    value="1000"
+                    value="50"
                     aria-label="Trail fade duration slider, 0 to 1000 milliseconds"
                   />
                   <div class="number-control trail-fade-number">
@@ -281,7 +349,7 @@
                       type="number"
                       min="0"
                       step="1"
-                      value="1000"
+                      value="50"
                       inputmode="numeric"
                       aria-label="Trail fade duration in milliseconds"
                     />
@@ -309,6 +377,23 @@
           </p>
         </section>
       </main>
+    </div>
+
+    <div
+      class="fullscreen-prompt"
+      id="fullscreen-prompt"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="fullscreen-prompt-text"
+      hidden
+    >
+      <div class="fullscreen-prompt-box">
+        <p id="fullscreen-prompt-text">Click here for fullscreen</p>
+        <div class="fullscreen-prompt-actions">
+          <button id="fullscreen-prompt-ok" class="btn btn--primary" type="button">OK</button>
+          <button id="fullscreen-prompt-cancel" class="btn" type="button">Cancel</button>
+        </div>
+      </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

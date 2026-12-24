@@ -5,10 +5,10 @@
  */
 
 /** Marker/trail colour (hex). Change this to recolour the overlay. */
-export const TRAIL_COLOR = "#ffff00";
+export const TRAIL_COLOR = "#ffff99";
 
 /** Time in milliseconds for a trail mark to fade to fully transparent. */
-export const TRAIL_FADE_MS = 1000;
+export const TRAIL_FADE_MS = 50;
 
 export interface TrailOverlayOptions {
   color?: string;

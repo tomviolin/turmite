@@ -86,6 +86,22 @@ const slowerButton = requireElement<HTMLButtonElement>("slower-button");
 const fasterButton = requireElement<HTMLButtonElement>("faster-button");
 const fullscreenButton = requireElement<HTMLButtonElement>("fullscreen-button");
 
+const canvasCaption = requireElement<HTMLDivElement>("canvas-caption");
+const shareButton = requireElement<HTMLButtonElement>("share-button");
+const sharePopup = requireElement<HTMLDivElement>("share-popup");
+const shareUrlInput = requireElement<HTMLInputElement>("share-url-input");
+const copyUrlButton = requireElement<HTMLButtonElement>("copy-url-button");
+const shareFullscreenCheckbox = requireElement<HTMLInputElement>(
+  "share-fullscreen-checkbox",
+);
+const fullscreenPrompt = requireElement<HTMLDivElement>("fullscreen-prompt");
+const fullscreenPromptOk = requireElement<HTMLButtonElement>(
+  "fullscreen-prompt-ok",
+);
+const fullscreenPromptCancel = requireElement<HTMLButtonElement>(
+  "fullscreen-prompt-cancel",
+);
+
 const statusLabel = requireElement<HTMLSpanElement>("status-label");
 const fpsLabel = requireElement<HTMLSpanElement>("fps-label");
 const opsPerSecLabel = requireElement<HTMLSpanElement>("ops-per-sec-label");
@@ -134,6 +150,7 @@ let viewportLayoutFrame: number | null = null;
 let urlUpdateFrame: number | null = null;
 let scrollSyncSuppressed = false;
 let scrollSyncTimer: number | null = null;
+let copyFeedbackTimer: number | null = null;
 let invalidField: FieldName | null = null;
 let lastDimensionInput: HTMLInputElement = widthInput;
 let suppressPickerOpen = false;
@@ -478,11 +495,20 @@ function markFieldInvalid(field: FieldName, message: string): void {
   setSettingsMessage(message, "error");
 }
 
+function writeShareControlsFromConfig(): void {
+  shareFullscreenCheckbox.checked = config.fullscreenMode;
+}
+
 function writeInputsFromConfig(): void {
   rulesInput.value = config.rules;
   widthInput.value = String(config.width);
   heightInput.value = String(config.height);
   writeTrailControlsFromConfig();
+  writeShareControlsFromConfig();
+}
+
+function refreshShareUrlInput(): void {
+  shareUrlInput.value = window.location.href;
 }
 
 function updateUrl(): void {
@@ -494,6 +520,7 @@ function updateUrl(): void {
       // Some browsers rate-limit history updates; the simulation still works.
     }
   }
+  refreshShareUrlInput();
 }
 
 function scheduleUrlUpdate(): void {
@@ -502,6 +529,101 @@ function scheduleUrlUpdate(): void {
     urlUpdateFrame = null;
     updateUrl();
   });
+}
+
+// ---------------------------------------------------------------------------
+// Share popup and fullscreen prompt
+// ---------------------------------------------------------------------------
+
+function openSharePopup(): void {
+  refreshShareUrlInput();
+  sharePopup.hidden = false;
+  shareButton.setAttribute("aria-expanded", "true");
+}
+
+function closeSharePopup(): void {
+  if (sharePopup.hidden) return;
+  sharePopup.hidden = true;
+  shareButton.setAttribute("aria-expanded", "false");
+}
+
+function toggleSharePopup(): void {
+  if (sharePopup.hidden) openSharePopup();
+  else closeSharePopup();
+}
+
+async function handleCopyUrl(): Promise<void> {
+  refreshShareUrlInput();
+  const url = shareUrlInput.value;
+  let copied = false;
+  try {
+    if (
+      navigator.clipboard !== undefined &&
+      typeof navigator.clipboard.writeText === "function"
+    ) {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    }
+  } catch {
+    copied = false;
+  }
+  if (!copied) {
+    shareUrlInput.focus({ preventScroll: true });
+    shareUrlInput.select();
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      copied = false;
+    }
+  }
+  if (!copied) return;
+  copyUrlButton.classList.add("is-copied");
+  copyUrlButton.setAttribute("aria-label", "Copied");
+  copyUrlButton.title = "Copied!";
+  if (copyFeedbackTimer !== null) window.clearTimeout(copyFeedbackTimer);
+  copyFeedbackTimer = window.setTimeout(() => {
+    copyFeedbackTimer = null;
+    copyUrlButton.classList.remove("is-copied");
+    copyUrlButton.setAttribute("aria-label", "Copy URL");
+    copyUrlButton.title = "Copy URL";
+  }, 1500);
+}
+
+function handleShareFullscreenChange(): void {
+  config.fullscreenMode = shareFullscreenCheckbox.checked;
+  updateUrl();
+}
+
+function showFullscreenPrompt(): void {
+  fullscreenPrompt.hidden = false;
+  fullscreenPromptOk.focus({ preventScroll: true });
+}
+
+function hideFullscreenPrompt(): void {
+  if (fullscreenPrompt.hidden) return;
+  fullscreenPrompt.hidden = true;
+}
+
+async function requestFullscreenFromOption(): Promise<void> {
+  if (document.fullscreenElement === canvasShell) {
+    hideFullscreenPrompt();
+    return;
+  }
+  if (typeof canvasShell.requestFullscreen !== "function") {
+    showFullscreenPrompt();
+    return;
+  }
+  try {
+    await canvasShell.requestFullscreen();
+    hideFullscreenPrompt();
+  } catch {
+    showFullscreenPrompt();
+  }
+}
+
+function attemptFullscreenFromOption(): void {
+  if (document.fullscreenElement !== null) return;
+  void requestFullscreenFromOption();
 }
 
 function updatePageMetadata(): void {
@@ -643,6 +765,7 @@ function handleInputBlur(field: FieldName): void {
 }
 
 function handlePopState(): void {
+  const previousFullscreenMode = config.fullscreenMode;
   const nextConfig = parseConfigFromSearch(window.location.search);
   if (!configsEqual(nextConfig, config)) {
     const simulationChanged =
@@ -654,6 +777,7 @@ function handlePopState(): void {
     } else {
       config = nextConfig;
       writeTrailControlsFromConfig();
+      writeShareControlsFromConfig();
       layoutCanvas();
     }
   }
@@ -662,6 +786,9 @@ function handlePopState(): void {
   writeInputsFromConfig();
   updatePageMetadata();
   updateUrl();
+  if (config.fullscreenMode && !previousFullscreenMode) {
+    attemptFullscreenFromOption();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -938,6 +1065,11 @@ function updateFullscreenButton(): void {
   // order and the accessibility tree so parameters cannot be edited unseen.
   topbar.inert = isFullscreen;
   controlDeck.inert = isFullscreen;
+  canvasCaption.inert = isFullscreen;
+  if (isFullscreen) {
+    hideFullscreenPrompt();
+    closeSharePopup();
+  }
 
   const label = isFullscreen ? "Exit fullscreen" : "Enter fullscreen";
   fullscreenButton.setAttribute("aria-label", label);
@@ -1335,6 +1467,18 @@ function handleGlobalKeyDown(event: KeyboardEvent): void {
     return;
   }
 
+  if (event.key === "Escape" && !inFullscreen && !fullscreenPrompt.hidden) {
+    event.preventDefault();
+    hideFullscreenPrompt();
+    return;
+  }
+
+  if (event.key === "Escape" && !inFullscreen && !sharePopup.hidden) {
+    event.preventDefault();
+    closeSharePopup();
+    return;
+  }
+
   if (event.key === "Escape" && !inFullscreen && !resolutionPicker.hidden) {
     event.preventDefault();
     closeResolutionPicker();
@@ -1373,7 +1517,9 @@ function handleGlobalKeyDown(event: KeyboardEvent): void {
         event.target === trailFadeInput ||
         event.target === trailFadeSlider ||
         event.target === trailColorInput ||
-        event.target === trailExponentialInput
+        event.target === trailExponentialInput ||
+        event.target === shareUrlInput ||
+        event.target === shareFullscreenCheckbox
       ) {
         return;
       }
@@ -1455,6 +1601,14 @@ function bindEvents(): void {
   trailFadeInput.addEventListener("input", handleTrailFadeNumberInput);
   trailFadeInput.addEventListener("blur", handleTrailFadeNumberBlur);
 
+  shareButton.addEventListener("click", toggleSharePopup);
+  copyUrlButton.addEventListener("click", () => void handleCopyUrl());
+  shareFullscreenCheckbox.addEventListener("change", handleShareFullscreenChange);
+  fullscreenPromptOk.addEventListener("click", () => {
+    void requestFullscreenFromOption();
+  });
+  fullscreenPromptCancel.addEventListener("click", hideFullscreenPrompt);
+
   dimensions.addEventListener("focusout", (event) => {
     const next = event.relatedTarget;
     if (next instanceof Node && dimensions.contains(next)) return;
@@ -1488,6 +1642,18 @@ function bindEvents(): void {
     const target = event.target;
     if (target instanceof Node && dimensions.contains(target)) return;
     closeResolutionPicker();
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (sharePopup.hidden) return;
+    const target = event.target;
+    if (
+      target instanceof Node &&
+      (sharePopup.contains(target) || shareButton.contains(target))
+    ) {
+      return;
+    }
+    closeSharePopup();
   });
 
   stage.addEventListener("pointerdown", handlePanPointerDown, { passive: false });
@@ -1553,6 +1719,9 @@ function initialise(): void {
   }
 
   bindEvents();
+  if (config.fullscreenMode) {
+    attemptFullscreenFromOption();
+  }
   requestAnimationFrame(frame);
 }
 

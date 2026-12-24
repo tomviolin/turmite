@@ -80,11 +80,20 @@ npm test         # run the simulation and URL-state unit tests
   entry also accepts values above 1000, but grabbing the slider resets it to
   the 1000 ms maximum. At 0 ms only the ant's current cell remains visible at
   100% alpha. The **Exponential** checkbox switches the fade from linear
-  (default) to exponential decay over the selected duration. Keyboard shortcuts
-  respect these controls: Backspace edits the fade number normally instead of
-  triggering the rule-string shortcut.
-  Defaults are configurable via `TRAIL_COLOR` and `TRAIL_FADE_MS` at the top of
-  `src/trail.ts`.
+  (default) to exponential decay over the selected duration. The default trail
+  fade time is **50 ms**. Keyboard shortcuts respect these controls: Backspace
+  edits the fade number normally instead of triggering the rule-string
+  shortcut. Defaults are configurable via `TRAIL_COLOR` and `TRAIL_FADE_MS` at
+  the top of `src/trail.ts`.
+- **Fullscreen hint and sharing**: directly under the canvas viewport is the
+  prominent hint “Press F or F11 for full screen experience.” with a share
+  icon next to it. Clicking the share icon opens a box showing the current URL
+  in a read-only input (select/copy manually), a copy-icon button next to it,
+  and an **open in fullscreen** checkbox below that controls whether
+  `fsm=true` is included in the URL. Opening a URL with `fsm=true` attempts to
+  enter fullscreen automatically; if the browser requires a user interaction,
+  a “Click here for fullscreen” dialog appears with **OK** and **Cancel**
+  buttons (OK requests fullscreen, Cancel dismisses it).
 - **Fullscreen** shows the canvas by itself; the header, inputs, status and
   controls are all hidden and inert. Press `F`, `F11`, `Esc`, or the fullscreen
   button to leave fullscreen and change parameters. Inside fullscreen, `↑` / `↓`
@@ -97,7 +106,7 @@ Every setting is kept in the query string using abbreviated names and
 `history.replaceState`, so copying the address bar reproduces the exact setup:
 
 ```text
-?rs=RLRLR&w=640&h=360&tc=ffff00&tf=1000&te=0&zf=1.0&zx=0&zy=0
+?rs=RLRLR&w=640&h=360&tc=ffff00&tf=50&te=0&zf=1.0&zx=0&zy=0
 ```
 
 | Parameter | Meaning | Default |
@@ -106,11 +115,12 @@ Every setting is kept in the query string using abbreviated names and
 | `w` | WIDTH in pixels | `640` |
 | `h` | HEIGHT in pixels | `360` |
 | `tc` | trail colour, hex without `#` | `ffff00` |
-| `tf` | trail fade duration in milliseconds (0 and values over 1000 allowed) | `1000` |
+| `tf` | trail fade duration in milliseconds (0 and values over 1000 allowed) | `50` |
 | `te` | trail exponential fade (`1` = exponential, `0` = linear) | `0` |
 | `zf` | zoom factor (0.25–16; scaled on top of fullscreen fit) | `1.0` |
 | `zx` | view-centre X offset from canvas centre, in simulation pixels | `0` |
 | `zy` | view-centre Y offset from canvas centre, in simulation pixels | `0` |
+| `fsm` | full screen mode (`true` when “open in fullscreen” is checked; omitted otherwise) | omitted |
 
 Invalid or missing URL parameters fall back to defaults, unrelated query
 parameters/fragments are preserved, and `tc` also accepts a leading `#` or
@@ -142,7 +152,7 @@ load and are canonicalised to the abbreviated names.
 - `src/trail.ts` — WebGL ping-pong trail overlay: fragment-shader fade,
   ant/visited-cell stamping, configurable colour and fade time.
 - `src/urlState.ts` — parsing/building of the abbreviated URL parameters
-  (`rs`, `w`, `h`, `tc`, `tf`, `te`, `zf`, `zx`, `zy`), including legacy
+  (`rs`, `w`, `h`, `tc`, `tf`, `te`, `zf`, `zx`, `zy`, `fsm`), including legacy
   `rules`/`width`/`height` compatibility.
 - `src/main.ts` — inputs, URL sync, keyboard/button controls and the
   `requestAnimationFrame` loop (with the same `0.99`/`0.01` FPS smoothing as

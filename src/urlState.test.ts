@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CHRULESTRING, DEFAULT_HEIGHT, DEFAULT_WIDTH } from "./chicken";
 import {
+  DEFAULT_FULLSCREEN_MODE,
   DEFAULT_TRAIL_COLOR,
   DEFAULT_TRAIL_EXPONENTIAL,
   DEFAULT_TRAIL_FADE_MS,
@@ -25,6 +26,7 @@ const defaults: AppConfig = {
   zoomFactor: DEFAULT_ZOOM_FACTOR,
   zoomX: 0,
   zoomY: 0,
+  fullscreenMode: DEFAULT_FULLSCREEN_MODE,
 };
 
 describe("parseConfigFromSearch", () => {
@@ -48,7 +50,18 @@ describe("parseConfigFromSearch", () => {
       zoomFactor: 2.5,
       zoomX: 12.5,
       zoomY: -7.25,
+      fullscreenMode: false,
     });
+  });
+
+  it("recognises fsm=true and false as full-screen mode", () => {
+    expect(parseConfigFromSearch("?fsm=true").fullscreenMode).toBe(true);
+    expect(parseConfigFromSearch("?fsm=1").fullscreenMode).toBe(true);
+    expect(parseConfigFromSearch("?fsm=false").fullscreenMode).toBe(false);
+    expect(parseConfigFromSearch("?fsm=0").fullscreenMode).toBe(false);
+    expect(parseConfigFromSearch("?fsm=bogus").fullscreenMode).toBe(
+      DEFAULT_FULLSCREEN_MODE,
+    );
   });
 
   it("still reads legacy long parameter names and canonicalises nothing on parse", () => {
@@ -195,6 +208,7 @@ describe("buildShareUrl", () => {
       zoomFactor: 2,
       zoomX: 10.5,
       zoomY: -4.25,
+      fullscreenMode: false,
     };
     const url = buildShareUrl("https://example.com/chicken/", config);
 
@@ -223,6 +237,21 @@ describe("buildShareUrl", () => {
         DEFAULT_TRAIL_EXPONENTIAL ? "1" : "0"
       }&zf=${zoomFactor}&zx=0&zy=0`,
     );
+  });
+
+  it("includes fsm=true only when fullscreen mode is enabled", () => {
+    const withFullscreen = buildShareUrl("https://example.com/", {
+      ...defaults,
+      fullscreenMode: true,
+    });
+    expect(withFullscreen.searchParams.get("fsm")).toBe("true");
+
+    const withoutFullscreen = buildShareUrl(
+      "https://example.com/?fsm=true&foo=bar",
+      { ...defaults, fullscreenMode: false },
+    );
+    expect(withoutFullscreen.searchParams.get("fsm")).toBeNull();
+    expect(withoutFullscreen.searchParams.get("foo")).toBe("bar");
   });
 
   it("round-trips rule strings containing slash and backslash", () => {
@@ -277,5 +306,11 @@ describe("configsEqual", () => {
     ).toBe(false);
     expect(configsEqual(base, { ...base, zoomX: 1 })).toBe(false);
     expect(configsEqual(base, { ...base, zoomY: -1 })).toBe(false);
+    expect(
+      configsEqual(base, {
+        ...base,
+        fullscreenMode: !DEFAULT_FULLSCREEN_MODE,
+      }),
+    ).toBe(false);
   });
 });

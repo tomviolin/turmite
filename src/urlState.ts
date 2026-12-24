@@ -19,6 +19,7 @@ export const TRAIL_EXPONENTIAL_PARAM = "te";
 export const ZOOM_FACTOR_PARAM = "zf";
 export const ZOOM_X_PARAM = "zx";
 export const ZOOM_Y_PARAM = "zy";
+export const FULLSCREEN_MODE_PARAM = "fsm";
 
 // Legacy long names are still read so old shared links keep working.
 const LEGACY_RULES_PARAM = "rules";
@@ -27,12 +28,13 @@ const LEGACY_HEIGHT_PARAM = "height";
 
 export const DEFAULT_TRAIL_COLOR = TRAIL_COLOR;
 export const DEFAULT_TRAIL_FADE_MS = TRAIL_FADE_MS;
-export const DEFAULT_TRAIL_EXPONENTIAL = false;
-export const DEFAULT_ZOOM_FACTOR = 1.0;
+export const DEFAULT_TRAIL_EXPONENTIAL = true;
+export const DEFAULT_ZOOM_FACTOR = 0.5;
 export const MIN_ZOOM_FACTOR = 0.25;
 export const MAX_ZOOM_FACTOR = 16;
 export const DEFAULT_ZOOM_X = 0;
 export const DEFAULT_ZOOM_Y = 0;
+export const DEFAULT_FULLSCREEN_MODE = false;
 
 export interface AppConfig extends ChickenConfig {
   trailColor: string;
@@ -41,6 +43,7 @@ export interface AppConfig extends ChickenConfig {
   zoomFactor: number;
   zoomX: number;
   zoomY: number;
+  fullscreenMode: boolean;
 }
 
 /** Parse a positive whole-number URL parameter within the allowed range. */
@@ -178,6 +181,10 @@ export function parseConfigFromSearch(search: string): AppConfig {
     parseOffsetParam(params.get(ZOOM_Y_PARAM)),
     height / 2,
   );
+  const fullscreenMode = parseBooleanParam(
+    params.get(FULLSCREEN_MODE_PARAM),
+    DEFAULT_FULLSCREEN_MODE,
+  );
 
   return {
     rules,
@@ -189,6 +196,7 @@ export function parseConfigFromSearch(search: string): AppConfig {
     zoomFactor,
     zoomX,
     zoomY,
+    fullscreenMode,
   };
 }
 
@@ -218,6 +226,11 @@ export function buildShareUrl(href: string, config: AppConfig): URL {
   );
   url.searchParams.set(ZOOM_X_PARAM, formatParamNumber(config.zoomX));
   url.searchParams.set(ZOOM_Y_PARAM, formatParamNumber(config.zoomY));
+  if (config.fullscreenMode) {
+    url.searchParams.set(FULLSCREEN_MODE_PARAM, "true");
+  } else {
+    url.searchParams.delete(FULLSCREEN_MODE_PARAM);
+  }
 
   // Canonicalise old long-form parameter names away.
   if (url.searchParams.has(LEGACY_RULES_PARAM)) {
@@ -243,6 +256,7 @@ export function configsEqual(a: AppConfig, b: AppConfig): boolean {
     a.trailExponential === b.trailExponential &&
     close(a.zoomFactor, b.zoomFactor) &&
     close(a.zoomX, b.zoomX) &&
-    close(a.zoomY, b.zoomY)
+    close(a.zoomY, b.zoomY) &&
+    a.fullscreenMode === b.fullscreenMode
   );
 }
