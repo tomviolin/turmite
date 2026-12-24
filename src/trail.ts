@@ -13,6 +13,7 @@ export const TRAIL_FADE_MS = 1000;
 export interface TrailOverlayOptions {
   color?: string;
   fadeMs?: number;
+  exponential?: boolean;
 }
 
 function parseHexColor(hex: string): [number, number, number] {
@@ -66,8 +67,15 @@ precision mediump float;
 varying vec2 v_uv;
 uniform sampler2D u_prev;
 uniform float u_decay;
+uniform float u_exponential;
 void main() {
-  float alpha = max(0.0, texture2D(u_prev, v_uv).a - u_decay);
+  float previous = texture2D(u_prev, v_uv).a;
+  float alpha = u_exponential > 0.5
+    ? previous * exp(-6.0 * u_decay)
+    : max(0.0, previous - u_decay);
+  if (alpha < 1.0 / 255.0) {
+    alpha = 0.0;
+  }
   gl_FragColor = vec4(1.0, 1.0, 1.0, alpha);
 }
 `;
@@ -137,8 +145,9 @@ function createProgram(
 export class TrailOverlay {
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGLRenderingContext | null;
-  private readonly color: [number, number, number];
-  private readonly fadeMs: number;
+  private color: [number, number, number];
+  private fadeMs: number;
+  private exponential = false;
 
   private readonly updateProgram: WebGLProgram | null = null;
   private readonly displayProgram: WebGLProgram | null = null;
@@ -147,6 +156,7 @@ export class TrailOverlay {
   private readonly markBuffer: WebGLBuffer | null = null;
   private readonly updatePrevLocation: WebGLUniformLocation | null = null;
   private readonly updateDecayLocation: WebGLUniformLocation | null = null;
+  private readonly updateExponentialLocation: WebGLUniformLocation | null = null;
   private readonly displayTrailLocation: WebGLUniformLocation | null = null;
   private readonly displayColorLocation: WebGLUniformLocation | null = null;
   private readonly markSizeLocation: WebGLUniformLocation | null = null;
@@ -162,7 +172,9 @@ export class TrailOverlay {
   constructor(canvas: HTMLCanvasElement, options: TrailOverlayOptions = {}) {
     this.canvas = canvas;
     this.color = parseHexColor(options.color ?? TRAIL_COLOR);
-    this.fadeMs = Math.max(1, options.fadeMs ?? TRAIL_FADE_MS);
+    const initialFade = options.fadeMs ?? TRAIL_FADE_MS;
+    this.fadeMs = Number.isFinite(initialFade) ? Math.max(0, initialFade) : 0;
+    this.exponential = options.exponential === true;
 
     const gl = canvas.getContext("webgl", {
       alpha: true,
@@ -224,10 +236,32 @@ export class TrailOverlay {
     this.markBuffer = markBuffer;
     this.updatePrevLocation = gl.getUniformLocation(updateProgram, "u_prev");
     this.updateDecayLocation = gl.getUniformLocation(updateProgram, "u_decay");
+    this.updateExponentialLocation = gl.getUniformLocation(
+      updateProgram,
+      "u_exponential",
+    );
     this.displayTrailLocation = gl.getUniformLocation(displayProgram, "u_trail");
     this.displayColorLocation = gl.getUniformLocation(displayProgram, "u_color");
     this.markSizeLocation = gl.getUniformLocation(markProgram, "u_size");
     this.ready = true;
+  }
+
+  /** Update the trail colour from a hex string (for example "#ffff00"). */
+  setColor(hex: string): void {
+    this.color = parseHexColor(hex);
+  }
+
+  /**
+   * Update the fade duration in milliseconds. A duration of zero means old
+   * marks disappear immediately, leaving only the ant's current cell.
+   */
+  setFadeMs(ms: number): void {
+    this.fadeMs = Number.isFinite(ms) ? Math.max(0, ms) : 0;
+  }
+
+  /** Switch between linear (false) and exponential (true) fade curves. */
+  setExponential(enabled: boolean): void {
+    this.exponential = enabled;
   }
 
   /** Allocate ping-pong textures matching the simulation resolution. */
@@ -357,7 +391,9 @@ export class TrailOverlay {
     this.lastTimestamp = timestampMs;
     const elapsed =
       previousTimestamp === null ? 0 : Math.max(0, timestampMs - previousTimestamp);
-    const decay = Math.min(1, elapsed / this.fadeMs);
+    const fadeMs = this.fadeMs;
+    const decay = fadeMs <= 0 ? 1 : Math.min(1, elapsed / fadeMs);
+    const exponential = fadeMs > 0 && this.exponential;
 
     const readIndex = this.current;
     const writeIndex = 1 - readIndex;
@@ -378,10 +414,12 @@ export class TrailOverlay {
     gl.bindTexture(gl.TEXTURE_2D, this.textures[readIndex]);
     gl.uniform1i(this.updatePrevLocation, 0);
     gl.uniform1f(this.updateDecayLocation, decay);
+    gl.uniform1f(this.updateExponentialLocation, exponential ? 1 : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // Stamp every cell visited during this frame at full opacity.
-    if (markPositions !== undefined && markCount > 0) {
+    // Stamp every cell visited during this frame at full opacity. With a zero
+    // fade duration there is no persistent trail, only the ant's current cell.
+    if (fadeMs > 0 && markPositions !== undefined && markCount > 0) {
       const points = Math.min(
         Math.max(0, Math.trunc(markCount)),
         Math.floor(markPositions.length / 2),

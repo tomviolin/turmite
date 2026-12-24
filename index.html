@@ -250,6 +250,58 @@
                 </div>
               </div>
             </div>
+
+            <div class="trail-controls" id="trail-controls" aria-label="Trail overlay">
+              <div class="field field--trail-color">
+                <label for="trail-color-input">Trail color</label>
+                <input
+                  id="trail-color-input"
+                  name="trailColor"
+                  type="color"
+                  value="#ffff00"
+                />
+              </div>
+
+              <div class="field field--trail-fade">
+                <label for="trail-fade-slider">Trail fade</label>
+                <div class="trail-fade-control">
+                  <input
+                    id="trail-fade-slider"
+                    type="range"
+                    min="0"
+                    max="1000"
+                    step="1"
+                    value="1000"
+                    aria-label="Trail fade duration slider, 0 to 1000 milliseconds"
+                  />
+                  <div class="number-control trail-fade-number">
+                    <input
+                      id="trail-fade-input"
+                      name="trailFade"
+                      type="number"
+                      min="0"
+                      step="1"
+                      value="1000"
+                      inputmode="numeric"
+                      aria-label="Trail fade duration in milliseconds"
+                    />
+                    <span class="unit" aria-hidden="true">ms</span>
+                  </div>
+                  <label
+                    class="trail-exponential-toggle"
+                    for="trail-exponential-input"
+                    title="Exponential fade"
+                  >
+                    <input
+                      id="trail-exponential-input"
+                      type="checkbox"
+                      aria-label="Exponential fade"
+                    />
+                    <span>Exponential</span>
+                  </label>
+                </div>
+              </div>
+            </div>
           </form>
 
           <p class="settings-message" id="settings-message" data-tone="hint" aria-live="polite">

@@ -23,6 +23,7 @@ const PIXEL_BUDGET_MESSAGE = `WIDTH × HEIGHT can be at most ${MAX_PIXELS.toLoca
 const FPS_SMOOTHING = 0.99;
 // Cap trail samples per frame; large ops/frame values are evenly subsampled.
 const MAX_TRAIL_POINTS = 8192;
+const TRAIL_FADE_MAX_MS = 1000;
 // Ignore duplicate or near-simultaneous animation frames; otherwise a tiny
 // positive delta (which some browsers emit around page start-up) would produce
 // an absurd FPS spike that the 0.99 smoothing then remembers for a long time.
@@ -58,6 +59,12 @@ const settingsMessage = requireElement<HTMLParagraphElement>("settings-message")
 const rulesInput = requireElement<HTMLInputElement>("rules-input");
 const widthInput = requireElement<HTMLInputElement>("width-input");
 const heightInput = requireElement<HTMLInputElement>("height-input");
+const trailColorInput = requireElement<HTMLInputElement>("trail-color-input");
+const trailFadeSlider = requireElement<HTMLInputElement>("trail-fade-slider");
+const trailFadeInput = requireElement<HTMLInputElement>("trail-fade-input");
+const trailExponentialInput = requireElement<HTMLInputElement>(
+  "trail-exponential-input",
+);
 const dimensions = requireElement<HTMLDivElement>("dimensions");
 const resolutionPicker = requireElement<HTMLDivElement>("resolution-picker");
 const resolutionOptions = Array.from(
@@ -117,6 +124,7 @@ let imageData = createImageData(simulation);
 
 let paused = false;
 let needsRender = true;
+let trailFadeMs = TRAIL_FADE_MS;
 let invalidField: FieldName | null = null;
 let lastDimensionInput: HTMLInputElement = widthInput;
 let suppressPickerOpen = false;
@@ -533,6 +541,71 @@ function resetTrailOverlay(): void {
   trailOverlay.render(performance.now(), simulation.chx, simulation.chy);
 }
 
+// ---------------------------------------------------------------------------
+// Trail colour and fade controls
+// ---------------------------------------------------------------------------
+
+function setTrailFadeMs(ms: number): void {
+  trailFadeMs = ms;
+  trailOverlay.setFadeMs(ms);
+}
+
+function syncTrailFadeControls(ms: number): void {
+  trailFadeSlider.value = String(
+    Math.min(TRAIL_FADE_MAX_MS, Math.max(0, ms)),
+  );
+  trailFadeInput.value = String(ms);
+}
+
+function handleTrailColorInput(): void {
+  trailOverlay.setColor(trailColorInput.value);
+}
+
+function handleTrailExponentialChange(): void {
+  trailOverlay.setExponential(trailExponentialInput.checked);
+}
+
+function handleTrailFadeSliderInput(): void {
+  const value = Number(trailFadeSlider.value);
+  if (!Number.isFinite(value) || value < 0) return;
+  trailFadeInput.removeAttribute("aria-invalid");
+  trailFadeInput.value = String(value);
+  setTrailFadeMs(value);
+}
+
+function handleTrailFadeNumberInput(): void {
+  const raw = trailFadeInput.value.trim();
+  if (!/^\d+$/.test(raw)) {
+    trailFadeInput.setAttribute("aria-invalid", "true");
+    return;
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 0) {
+    trailFadeInput.setAttribute("aria-invalid", "true");
+    return;
+  }
+  trailFadeInput.removeAttribute("aria-invalid");
+  setTrailFadeMs(value);
+  trailFadeSlider.value = String(Math.min(TRAIL_FADE_MAX_MS, value));
+}
+
+function handleTrailFadeNumberBlur(): void {
+  trailFadeInput.removeAttribute("aria-invalid");
+  trailFadeInput.value = String(trailFadeMs);
+  trailFadeSlider.value = String(
+    Math.min(TRAIL_FADE_MAX_MS, Math.max(0, trailFadeMs)),
+  );
+}
+
+/** Grabbing the slider resets any manually entered value above 1000 ms. */
+function resetTrailFadeAboveSliderMax(): void {
+  if (trailFadeMs > TRAIL_FADE_MAX_MS) {
+    trailFadeInput.removeAttribute("aria-invalid");
+    setTrailFadeMs(TRAIL_FADE_MAX_MS);
+    syncTrailFadeControls(TRAIL_FADE_MAX_MS);
+  }
+}
+
 function resetSimulation(chx?: number, chy?: number): void {
   simulation.reset(chx, chy);
   needsRender = true;
@@ -869,9 +942,16 @@ function handleGlobalKeyDown(event: KeyboardEvent): void {
     }
 
     if (event.key === "Backspace") {
-      // Let the WIDTH and HEIGHT boxes edit normally; only capture Backspace
-      // globally when focus is elsewhere (including the rule string itself).
-      if (event.target === widthInput || event.target === heightInput) {
+      // Let editable/dimension/trail controls handle Backspace natively; only
+      // capture it globally when focus is elsewhere (including the rule string).
+      if (
+        event.target === widthInput ||
+        event.target === heightInput ||
+        event.target === trailFadeInput ||
+        event.target === trailFadeSlider ||
+        event.target === trailColorInput ||
+        event.target === trailExponentialInput
+      ) {
         return;
       }
       event.preventDefault();
@@ -931,6 +1011,26 @@ function bindEvents(): void {
   heightInput.addEventListener("focus", () => handleDimensionFocus(heightInput));
   widthInput.addEventListener("click", openResolutionPicker);
   heightInput.addEventListener("click", openResolutionPicker);
+
+  trailColorInput.addEventListener("input", handleTrailColorInput);
+  trailColorInput.addEventListener("change", handleTrailColorInput);
+  trailExponentialInput.addEventListener("change", handleTrailExponentialChange);
+  trailFadeSlider.addEventListener("input", handleTrailFadeSliderInput);
+  trailFadeSlider.addEventListener("pointerdown", resetTrailFadeAboveSliderMax);
+  trailFadeSlider.addEventListener("keydown", (event) => {
+    if (
+      event.key === "ArrowLeft" ||
+      event.key === "ArrowRight" ||
+      event.key === "Home" ||
+      event.key === "End" ||
+      event.key === "PageUp" ||
+      event.key === "PageDown"
+    ) {
+      resetTrailFadeAboveSliderMax();
+    }
+  });
+  trailFadeInput.addEventListener("input", handleTrailFadeNumberInput);
+  trailFadeInput.addEventListener("blur", handleTrailFadeNumberBlur);
 
   dimensions.addEventListener("focusout", (event) => {
     const next = event.relatedTarget;
@@ -1014,6 +1114,13 @@ function bindEvents(): void {
 function initialise(): void {
   setPaused(false);
   writeInputsFromConfig();
+  trailColorInput.value = TRAIL_COLOR;
+  trailFadeMs = TRAIL_FADE_MS;
+  syncTrailFadeControls(trailFadeMs);
+  trailExponentialInput.checked = false;
+  trailOverlay.setColor(TRAIL_COLOR);
+  trailOverlay.setFadeMs(trailFadeMs);
+  trailOverlay.setExponential(false);
   clearFieldError();
   bindSimulationToCanvas();
   updateSpeedDisplay();

@@ -68,11 +68,20 @@ npm test         # run the simulation and URL-state unit tests
   rendering (`image-rendering: pixelated`) with image smoothing disabled, so
   enlarged or reduced pixels stay crisp instead of blurring.
 - **Ant trail overlay**: a transparent WebGL canvas overlays the simulation
-  canvas. It marks the ant's current cell in bright, fully opaque yellow and
-  fades recent visits to completely transparent over 1 second, showing where
-  the ant has recently travelled. Resets clear the trail. The colour and fade
-  duration are easy to configure via `TRAIL_COLOR` and `TRAIL_FADE_MS` at the
-  top of `src/trail.ts`.
+  canvas. It marks the ant's current cell in a bright, fully opaque colour and
+  fades recent visits to completely transparent, showing where the ant has
+  recently travelled. Resets clear the trail.
+- **Trail controls** (in the parameter deck): a colour picker changes the
+  trail colour live. A fade slider paired with a millisecond number entry
+  controls the fade duration. The slider ranges from 0 to 1000 ms; the number
+  entry also accepts values above 1000, but grabbing the slider resets it to
+  the 1000 ms maximum. At 0 ms only the ant's current cell remains visible at
+  100% alpha. The **Exponential** checkbox switches the fade from linear
+  (default) to exponential decay over the selected duration. Keyboard shortcuts
+  respect these controls: Backspace edits the fade number normally instead of
+  triggering the rule-string shortcut.
+  Defaults are configurable via `TRAIL_COLOR` and `TRAIL_FADE_MS` at the top of
+  `src/trail.ts`.
 - **Fullscreen** shows the canvas by itself; the header, inputs, status and
   controls are all hidden and inert. Press `F`, `F11`, `Esc`, or the fullscreen
   button to leave fullscreen and change parameters. Inside fullscreen, `↑` / `↓`
