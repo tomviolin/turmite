@@ -125,6 +125,7 @@ let imageData = createImageData(simulation);
 let paused = false;
 let needsRender = true;
 let trailFadeMs = TRAIL_FADE_MS;
+let viewportLayoutFrame: number | null = null;
 let invalidField: FieldName | null = null;
 let lastDimensionInput: HTMLInputElement = widthInput;
 let suppressPickerOpen = false;
@@ -212,6 +213,18 @@ function layoutCanvas(): void {
 function handleViewportChange(): void {
   layoutCanvas();
   refreshPanState();
+}
+
+/**
+ * Defer ResizeObserver-driven layout to the next animation frame so changing
+ * the canvas size cannot trigger a ResizeObserver loop notification.
+ */
+function scheduleViewportChange(): void {
+  if (viewportLayoutFrame !== null) return;
+  viewportLayoutFrame = requestAnimationFrame(() => {
+    viewportLayoutFrame = null;
+    handleViewportChange();
+  });
 }
 
 function activeScrollContainer(): HTMLElement {
@@ -1102,7 +1115,7 @@ function bindEvents(): void {
   window.addEventListener("resize", handleViewportChange);
 
   if (typeof ResizeObserver !== "undefined") {
-    const resizeObserver = new ResizeObserver(() => handleViewportChange());
+    const resizeObserver = new ResizeObserver(() => scheduleViewportChange());
     resizeObserver.observe(stage);
   }
 }
