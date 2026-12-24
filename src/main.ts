@@ -68,6 +68,7 @@ const fullscreenButton = requireElement<HTMLButtonElement>("fullscreen-button");
 
 const statusLabel = requireElement<HTMLSpanElement>("status-label");
 const fpsLabel = requireElement<HTMLSpanElement>("fps-label");
+const opsPerSecLabel = requireElement<HTMLSpanElement>("ops-per-sec-label");
 const opsLabel = requireElement<HTMLSpanElement>("ops-label");
 
 const fieldInputs: Record<FieldName, HTMLInputElement> = {
@@ -117,6 +118,7 @@ let panStartScrollTop = 0;
 let kfps = 0.0;
 let lastTime = -1;
 let lastFpsText = "";
+let lastOpsPerSecText = "";
 let lastOpsText = "";
 
 // ---------------------------------------------------------------------------
@@ -485,6 +487,8 @@ function updateSpeedDisplay(): void {
 
   slowerButton.disabled = simulation.OPS_PER_FRAME <= 1;
   fasterButton.disabled = simulation.OPS_PER_FRAME >= OPS_PER_FRAME_MAX;
+
+  updateOpsPerSecDisplay();
 }
 
 /** Equivalent to SDLK_UP in chicken.c: double OPS_PER_FRAME, capped at 2,000,000. */
@@ -553,12 +557,27 @@ function updateFullscreenButton(): void {
 // Animation loop (requestAnimationFrame replaces the SDL render loop)
 // ---------------------------------------------------------------------------
 
+function updateOpsPerSecDisplay(): void {
+  // Keep the placeholder until the first FPS sample has been recorded.
+  if (kfps <= 0 && lastFpsText === "") return;
+  const opsPerSec = Math.max(
+    0,
+    Math.round(kfps * simulation.OPS_PER_FRAME),
+  );
+  const text = `${opsPerSec.toLocaleString("en-US")} ops/sec`;
+  if (text !== lastOpsPerSecText) {
+    opsPerSecLabel.textContent = text;
+    lastOpsPerSecText = text;
+  }
+}
+
 function updateFpsDisplay(): void {
   const text = `${Math.max(0, Math.round(kfps))} fps`;
   if (text !== lastFpsText) {
     fpsLabel.textContent = text;
     lastFpsText = text;
   }
+  updateOpsPerSecDisplay();
 }
 
 function frame(currentTime: number): void {

@@ -4,7 +4,8 @@ A Vite + TypeScript port of `chicken.c`. The original 8-direction turmite runs
 on a `<canvas>` instead of an SDL texture, with the same palette, movement
 rules, step loop and adjustable `OPS_PER_FRAME`. The header tagline updates to
 show how many states the current rule string defines (for example
-“2-state eight-way bitmap turmite” for `RL`).
+“2-state eight-way bitmap turmite” for `RL`), and the status pill shows the
+simulation state, smoothed frames per second and `ops/sec` (fps × ops/frame).
 
 ## Run it
 
