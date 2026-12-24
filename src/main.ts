@@ -510,10 +510,54 @@ function setPaused(nextPaused: boolean): void {
   statusLabel.textContent = paused ? "Paused" : "Running";
 }
 
-function resetSimulation(): void {
-  simulation.reset();
+function resetSimulation(chx?: number, chy?: number): void {
+  simulation.reset(chx, chy);
   needsRender = true;
   renderFrame();
+}
+
+/**
+ * Map a client-space point to a simulation cell. In fullscreen the canvas uses
+ * object-fit: contain, so the rendered image can be letterboxed inside the
+ * canvas element; points in the letterbox area return null.
+ */
+function canvasPointToCell(
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } | null {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+
+  let contentLeft = rect.left;
+  let contentTop = rect.top;
+  let contentWidth = rect.width;
+  let contentHeight = rect.height;
+
+  if (getComputedStyle(canvas).objectFit === "contain") {
+    const scale = Math.min(
+      rect.width / simulation.WIDTH,
+      rect.height / simulation.HEIGHT,
+    );
+    contentWidth = simulation.WIDTH * scale;
+    contentHeight = simulation.HEIGHT * scale;
+    contentLeft = rect.left + (rect.width - contentWidth) / 2;
+    contentTop = rect.top + (rect.height - contentHeight) / 2;
+  }
+
+  const x = Math.floor(((clientX - contentLeft) / contentWidth) * simulation.WIDTH);
+  const y = Math.floor(((clientY - contentTop) / contentHeight) * simulation.HEIGHT);
+  if (x < 0 || y < 0 || x >= simulation.WIDTH || y >= simulation.HEIGHT) {
+    return null;
+  }
+  return { x, y };
+}
+
+function handleCanvasDoubleClick(event: MouseEvent): void {
+  if (event.button !== 0) return;
+  const cell = canvasPointToCell(event.clientX, event.clientY);
+  if (cell === null) return;
+  event.preventDefault();
+  resetSimulation(cell.x, cell.y);
 }
 
 function updateSpeedDisplay(): void {
@@ -890,6 +934,9 @@ function bindEvents(): void {
   window.addEventListener("pointermove", handlePanPointerMove);
   window.addEventListener("pointerup", endPan);
   window.addEventListener("pointercancel", endPan);
+  // Listen on the stage so the double-click still works when pointer capture
+  // during a pan retargets the event; canvasPointToCell rejects empty areas.
+  stage.addEventListener("dblclick", handleCanvasDoubleClick);
 
   settingsForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -899,7 +946,7 @@ function bindEvents(): void {
   });
 
   pauseButton.addEventListener("click", () => setPaused(!paused));
-  resetButton.addEventListener("click", resetSimulation);
+  resetButton.addEventListener("click", () => resetSimulation());
   slowerButton.addEventListener("click", halveOps);
   fasterButton.addEventListener("click", doubleOps);
   fullscreenButton.addEventListener("click", () => void toggleFullscreen());

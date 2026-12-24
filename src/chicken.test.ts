@@ -200,6 +200,24 @@ describe("ChickenSimulation", () => {
     expect(sim.wcolors.every((color) => color === 0)).toBe(true);
   });
 
+  it("resets at a specified cell while restoring the initial direction and blank canvas", () => {
+    const sim = new ChickenSimulation(64, 36, "RLRLR");
+    sim.applyRules(5_000);
+
+    sim.reset(10, 20);
+    expect(sim.chx).toBe(10);
+    expect(sim.chy).toBe(20);
+    expect(sim.chdir).toBe(INITIAL_CHDIR);
+    expect(sim.totalOps).toBe(0);
+    expect(sim.pixels.every((pixel) => pixel === PALETTE_RGBA[0])).toBe(true);
+    expect(sim.wcolors.every((color) => color === 0)).toBe(true);
+
+    // Out-of-range coordinates are clamped to the canvas bounds.
+    sim.reset(-5, 999);
+    expect(sim.chx).toBe(0);
+    expect(sim.chy).toBe(35);
+  });
+
   it("clamps OPS_PER_FRAME and handles edge values", () => {
     expect(new ChickenSimulation(8, 8, "RL", 0).OPS_PER_FRAME).toBe(1);
     expect(new ChickenSimulation(8, 8, "RL", 99_000_000).OPS_PER_FRAME).toBe(

@@ -43,6 +43,10 @@ npm test         # run the simulation and URL-state unit tests
 - Changing any valid parameter immediately **resets the canvas** and the ant
   (blank background, centre cell, facing east) and updates the URL. An empty
   rule string or an invalid dimension shows a message and is discarded on blur.
+- **Double-clicking the canvas** also resets the simulation, placing the ant at
+  the clicked cell (still facing east) instead of the centre. This works in
+  both windowed and fullscreen modes; clicks in fullscreen letterbox margins
+  are ignored.
 - `Space` pauses/resumes, `↑` / `↓` double/halve operations per frame (1 to
   2,000,000), and `F` or `F11` toggles fullscreen. Arrow keys always adjust the
   speed, and `F` / `F11` always toggle fullscreen, including while the rule

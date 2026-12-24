@@ -185,12 +185,20 @@ export class ChickenSimulation {
     this.reset();
   }
 
-  /** Restore the blank canvas and the chicken's initial state. */
-  reset(): void {
+  /**
+   * Restore the blank canvas and the chicken's initial state. Optionally start
+   * the chicken at a specific cell instead of the centre of the canvas.
+   */
+  reset(
+    chx: number = Math.trunc(this.WIDTH / 2),
+    chy: number = Math.trunc(this.HEIGHT / 2),
+  ): void {
     this.pixels.fill(PALETTE_RGBA[0]);
     this.wcolors.fill(0);
-    this.chx = Math.trunc(this.WIDTH / 2);
-    this.chy = Math.trunc(this.HEIGHT / 2);
+    const startX = Number.isFinite(chx) ? Math.trunc(chx) : Math.trunc(this.WIDTH / 2);
+    const startY = Number.isFinite(chy) ? Math.trunc(chy) : Math.trunc(this.HEIGHT / 2);
+    this.chx = Math.min(this.WIDTH - 1, Math.max(0, startX));
+    this.chy = Math.min(this.HEIGHT - 1, Math.max(0, startY));
     this.chdir = INITIAL_CHDIR;
     this.totalOps = 0;
   }
