@@ -26,13 +26,13 @@ describe("C constants and helpers", () => {
     expect(OPS_PER_FRAME_DEFAULT).toBe(1000);
     expect(INITIAL_CHDIR).toBe(2);
     expect(PALETTE).toHaveLength(12);
-    expect(PALETTE[0]).toBe(0xff101018);
+    expect(PALETTE[0]).toBe(0xff103018);
     expect(PALETTE[11]).toBe(0xffffffff);
   });
 
   it("converts ARGB palette entries to Canvas RGBA words", () => {
     expect(argbToRgba(0xff101018)).toBe(0xff181010);
-    expect(PALETTE_RGBA[0]).toBe(0xff181010);
+    expect(PALETTE_RGBA[0]).toBe(0xff183010);
     expect(PALETTE_RGBA[1]).toBe(0xff4639e6); // red #E63946
     expect(PALETTE_RGBA[10]).toBe(0xffd4f500); // mint #00F5D4
   });

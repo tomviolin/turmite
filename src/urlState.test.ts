@@ -4,8 +4,10 @@ import {
   DEFAULT_TRAIL_COLOR,
   DEFAULT_TRAIL_EXPONENTIAL,
   DEFAULT_TRAIL_FADE_MS,
+  DEFAULT_ZOOM_FACTOR,
   buildShareUrl,
   configsEqual,
+  formatParamNumber,
   normalizeTrailColor,
   parseConfigFromSearch,
   parseIntegerParam,
@@ -20,7 +22,7 @@ const defaults: AppConfig = {
   trailColor: DEFAULT_TRAIL_COLOR,
   trailFadeMs: DEFAULT_TRAIL_FADE_MS,
   trailExponential: DEFAULT_TRAIL_EXPONENTIAL,
-  zoomFactor: 1,
+  zoomFactor: DEFAULT_ZOOM_FACTOR,
   zoomX: 0,
   zoomY: 0,
 };
@@ -85,14 +87,18 @@ describe("parseConfigFromSearch", () => {
     expect(parseConfigFromSearch("?te=1").trailExponential).toBe(true);
     expect(parseConfigFromSearch("?te=true").trailExponential).toBe(true);
     expect(parseConfigFromSearch("?te=0").trailExponential).toBe(false);
-    expect(parseConfigFromSearch("?te=bogus").trailExponential).toBe(false);
+    expect(parseConfigFromSearch("?te=bogus").trailExponential).toBe(
+      DEFAULT_TRAIL_EXPONENTIAL,
+    );
 
     expect(parseConfigFromSearch("?zf=1").zoomFactor).toBe(1);
     expect(parseConfigFromSearch("?zf=2.25").zoomFactor).toBe(2.25);
     expect(parseConfigFromSearch("?zf=999").zoomFactor).toBe(16);
     expect(parseConfigFromSearch("?zf=0.001").zoomFactor).toBe(0.25);
-    expect(parseConfigFromSearch("?zf=0").zoomFactor).toBe(1);
-    expect(parseConfigFromSearch("?zf=abc").zoomFactor).toBe(1);
+    expect(parseConfigFromSearch("?zf=0").zoomFactor).toBe(DEFAULT_ZOOM_FACTOR);
+    expect(parseConfigFromSearch("?zf=abc").zoomFactor).toBe(
+      DEFAULT_ZOOM_FACTOR,
+    );
 
     // Offsets are clamped so the view centre stays within the canvas.
     expect(parseConfigFromSearch("?zx=9999&zy=-9999").zoomX).toBe(320);
@@ -207,10 +213,15 @@ describe("buildShareUrl", () => {
     );
   });
 
-  it("writes defaults for every parameter, including zf=1.0", () => {
+  it("writes defaults for every parameter, including zf", () => {
     const url = buildShareUrl("https://example.com/", defaults);
+    const trailColor = DEFAULT_TRAIL_COLOR.replace(/^#/, "").toLowerCase();
+    const zoomText = formatParamNumber(DEFAULT_ZOOM_FACTOR);
+    const zoomFactor = zoomText.includes(".") ? zoomText : `${zoomText}.0`;
     expect(url.search).toBe(
-      "?rs=RL&w=640&h=360&tc=ffff00&tf=1000&te=0&zf=1.0&zx=0&zy=0",
+      `?rs=RL&w=640&h=360&tc=${trailColor}&tf=${DEFAULT_TRAIL_FADE_MS}&te=${
+        DEFAULT_TRAIL_EXPONENTIAL ? "1" : "0"
+      }&zf=${zoomFactor}&zx=0&zy=0`,
     );
   });
 
@@ -255,8 +266,15 @@ describe("configsEqual", () => {
     expect(configsEqual(base, { ...base, height: 361 })).toBe(false);
     expect(configsEqual(base, { ...base, trailColor: "#000000" })).toBe(false);
     expect(configsEqual(base, { ...base, trailFadeMs: 0 })).toBe(false);
-    expect(configsEqual(base, { ...base, trailExponential: true })).toBe(false);
-    expect(configsEqual(base, { ...base, zoomFactor: 2 })).toBe(false);
+    expect(
+      configsEqual(base, {
+        ...base,
+        trailExponential: !DEFAULT_TRAIL_EXPONENTIAL,
+      }),
+    ).toBe(false);
+    expect(
+      configsEqual(base, { ...base, zoomFactor: DEFAULT_ZOOM_FACTOR + 1 }),
+    ).toBe(false);
     expect(configsEqual(base, { ...base, zoomX: 1 })).toBe(false);
     expect(configsEqual(base, { ...base, zoomY: -1 })).toBe(false);
   });

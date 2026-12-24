@@ -1363,9 +1363,11 @@ function handleGlobalKeyDown(event: KeyboardEvent): void {
     }
 
     if (event.key === "Backspace") {
-      // Let editable/dimension/trail controls handle Backspace natively; only
-      // capture it globally when focus is elsewhere (including the rule string).
+      // Inside the rule box itself (and the other editable controls), let
+      // Backspace perform normal native editing; only capture it globally when
+      // focus is elsewhere (body, buttons, etc.).
       if (
+        event.target === rulesInput ||
         event.target === widthInput ||
         event.target === heightInput ||
         event.target === trailFadeInput ||
