@@ -86,6 +86,7 @@ function getCanvasContext(): CanvasRenderingContext2D {
 }
 
 const context = getCanvasContext();
+context.imageSmoothingEnabled = false;
 
 // ---------------------------------------------------------------------------
 // State
@@ -146,14 +147,49 @@ function renderFrame(): void {
 }
 
 /**
- * The canvas is always displayed at 1:1 (one simulation pixel per CSS pixel)
- * in both windowed and fullscreen modes. The windowed stage scrolls when the
- * simulation is larger than the available space, so the graphics stay at the
- * same resolution in either mode.
+ * Size the canvas for windowed mode. When the simulation fits inside the stage
+ * at native 1:1 size, stretch it up to fill the stage while preserving its
+ * aspect ratio. When it is larger than the stage, keep 1:1 pixels and let the
+ * stage scroll/pan. Fullscreen is fitted to the viewport via CSS.
  */
-function sizeCanvasShell(): void {
-  canvasShell.style.width = `${simulation.WIDTH}px`;
-  canvasShell.style.height = `${simulation.HEIGHT}px`;
+function layoutCanvas(): void {
+  if (document.fullscreenElement === canvasShell) return;
+
+  const stageStyle = getComputedStyle(stage);
+  const paddingX =
+    parseFloat(stageStyle.paddingLeft) + parseFloat(stageStyle.paddingRight);
+  const paddingY =
+    parseFloat(stageStyle.paddingTop) + parseFloat(stageStyle.paddingBottom);
+  const availableWidth = Math.max(1, stage.clientWidth - paddingX);
+  const availableHeight = Math.max(1, stage.clientHeight - paddingY);
+
+  const fitScale = Math.min(
+    availableWidth / simulation.WIDTH,
+    availableHeight / simulation.HEIGHT,
+  );
+
+  let displayWidth = simulation.WIDTH;
+  let displayHeight = simulation.HEIGHT;
+  if (fitScale > 1) {
+    // Fill the limiting dimension without overflowing into scrollbars.
+    displayWidth = Math.min(
+      availableWidth,
+      Math.max(1, Math.floor(simulation.WIDTH * fitScale + 1e-6)),
+    );
+    displayHeight = Math.min(
+      availableHeight,
+      Math.max(1, Math.floor(simulation.HEIGHT * fitScale + 1e-6)),
+    );
+  }
+
+  canvasShell.style.width = `${displayWidth}px`;
+  canvasShell.style.height = `${displayHeight}px`;
+  refreshPanState();
+}
+
+function handleViewportChange(): void {
+  layoutCanvas();
+  refreshPanState();
 }
 
 function activeScrollContainer(): HTMLElement {
@@ -190,6 +226,8 @@ function centerCanvasView(): void {
 function bindSimulationToCanvas(): void {
   canvas.width = simulation.WIDTH;
   canvas.height = simulation.HEIGHT;
+  // Resizing the backing store resets 2D context state; keep smoothing off.
+  context.imageSmoothingEnabled = false;
   imageData = createImageData(simulation);
   canvas.setAttribute(
     "aria-label",
@@ -197,9 +235,9 @@ function bindSimulationToCanvas(): void {
   );
 
   needsRender = true;
-  sizeCanvasShell();
-  renderFrame(); // Draw the reset state immediately, even while paused.
+  layoutCanvas();
   centerCanvasView();
+  renderFrame(); // Draw the reset state immediately, even while paused.
 }
 
 // ---------------------------------------------------------------------------
@@ -547,10 +585,14 @@ function updateFullscreenButton(): void {
   fullscreenButton.setAttribute("aria-label", label);
   fullscreenButton.title = `${label} (F or F11)`;
 
-  // Re-centre the canvas and refresh pan cursors once the fullscreen layout is
-  // active (and again after the normal stage layout returns).
+  // Re-layout (when leaving fullscreen), re-centre the canvas and refresh pan
+  // cursors once the fullscreen layout change has taken effect.
+  layoutCanvas();
   centerCanvasView();
-  requestAnimationFrame(() => centerCanvasView());
+  requestAnimationFrame(() => {
+    layoutCanvas();
+    centerCanvasView();
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -872,12 +914,11 @@ function bindEvents(): void {
 
   window.addEventListener("keydown", handleGlobalKeyDown);
   window.addEventListener("popstate", handlePopState);
-  window.addEventListener("resize", refreshPanState);
+  window.addEventListener("resize", handleViewportChange);
 
   if (typeof ResizeObserver !== "undefined") {
-    const resizeObserver = new ResizeObserver(() => refreshPanState());
+    const resizeObserver = new ResizeObserver(() => handleViewportChange());
     resizeObserver.observe(stage);
-    resizeObserver.observe(canvasShell);
   }
 }
 

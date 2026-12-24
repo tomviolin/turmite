@@ -51,13 +51,15 @@ npm test         # run the simulation and URL-state unit tests
   Pause, Reset, speed and fullscreen are also available as buttons in the top
   bar. (The C version's `R` reset key is now used for rule entry; use the Reset
   button.)
-- **Display and panning**: the canvas is always shown at 1:1 pixel resolution
-  (one simulation pixel per CSS pixel) in both windowed and fullscreen modes.
-  When the canvas is larger than the windowed stage, the stage shows scrollbars
-  and supports drag-to-pan with the mouse or pen (touch devices scroll
-  natively); the view starts centred on the ant. Fullscreen also keeps the same
-  1:1 resolution, centred on screen, with hidden-scrollbar drag panning when
-  the canvas is larger than the display.
+- **Display and panning**: when a resolution is smaller than the windowed
+  stage, the canvas stretches up to fill the available space while preserving
+  its aspect ratio. When it is larger than the stage, it stays at native 1:1
+  pixel resolution and the stage shows scrollbars with mouse/pen drag-to-pan
+  (touch devices scroll natively); the view starts centred on the ant. In
+  fullscreen the canvas always stretches to the largest size that fits the
+  viewport, preserving its aspect ratio. All scaling uses nearest-neighbour
+  rendering (`image-rendering: pixelated`) with image smoothing disabled, so
+  enlarged or reduced pixels stay crisp instead of blurring.
 - **Fullscreen** shows the canvas by itself; the header, inputs, status and
   controls are all hidden and inert. Press `F`, `F11`, `Esc`, or the fullscreen
   button to leave fullscreen and change parameters. Inside fullscreen, `↑` / `↓`
