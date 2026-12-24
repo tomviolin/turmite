@@ -122,7 +122,10 @@ load and are canonicalised to the abbreviated names.
   pan updates `zx`/`zy` in the URL.
 - **Fullscreen:** the mouse wheel zooms around the pointer; mouse/pen drag,
   single-finger touch drag, and two-finger pinch zoom/pan also work. The current
-  zoom and pan offsets are written to `zf`, `zx`, and `zy` in the URL.
+  zoom and pan offsets are written to `zf`, `zx`, and `zy` in the URL. Inside
+  fullscreen, `Ctrl+0` (or `Cmd+0` on macOS) resets zoom/pan back to the
+  initial fitted view (`zf=1.0`, `zx=0`, `zy=0`); outside fullscreen the
+  browser's own `Ctrl+0` zoom-reset shortcut is left untouched.
 - Zooming keeps the simulation point under the pointer/pinch midpoint fixed.
   Changing WIDTH or HEIGHT resets `zx`/`zy` to centre the new canvas while
   keeping the zoom factor.

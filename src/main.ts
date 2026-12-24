@@ -1300,11 +1300,31 @@ function deleteLastRuleCharacter(): void {
   focusRulesInputAtEnd();
 }
 
+/** Reset zoom factor and pan offsets back to the initial fitted view. */
+function resetZoomState(): void {
+  applyViewState(1, simulation.WIDTH / 2, simulation.HEIGHT / 2, true);
+}
+
 function handleGlobalKeyDown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.defaultPrevented) return;
   if (event.isComposing) return;
 
   const inFullscreen = document.fullscreenElement !== null;
+
+  // Ctrl+0 / Cmd+0 resets zoom in fullscreen only. Outside fullscreen, leave
+  // the browser's own zoom-reset shortcut alone.
+  if (
+    inFullscreen &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    (event.key === "0" || event.code === "Digit0" || event.code === "Numpad0")
+  ) {
+    event.preventDefault();
+    if (!event.repeat) resetZoomState();
+    return;
+  }
+
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
 
   // Browsers normally leave fullscreen on Escape themselves; calling
   // exitFullscreen explicitly covers environments where that is not automatic.
